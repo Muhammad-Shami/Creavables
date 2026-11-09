@@ -1,0 +1,4 @@
+@extends('layouts.app')
+@section('content')
+<main class="auth-section"><div class="auth-card confirmation-card"><div class="success-icon"><i class="bi bi-check2"></i></div><span class="eyebrow">THANK YOU</span><h1>Your sweetness is on its way!</h1><p>This is the order confirmation page layout. Real order information will appear here after checkout is connected.</p><div class="confirmation-details"><div><span>Order ID</span><strong>Will be generated</strong></div><div><span>Payment Method</span><strong>Cash on Delivery</strong></div><div><span>Order Total</span><strong>Rs. 0</strong></div><div><span>Delivery Address</span><strong>To be added</strong></div></div><a href="{{ route('shop') }}" class="btn btn-primary-custom w-100 mt-4">Continue Shopping</a><a href="{{ route('home') }}" class="text-link d-inline-block mt-3">Back to Home</a></div></main>
+@endsection

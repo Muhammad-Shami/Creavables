@@ -1,0 +1,5 @@
+@extends('layouts.app')
+@section('content')
+@include('components.page-hero',['eyebrow'=>'YOUR CRAVEABLES SPACE','heading'=>'My Account','subheading'=>'Your profile and account shortcuts.'])
+<main class="section-pad"><div class="container"><div class="row g-4"><div class="col-lg-4"><div class="account-card text-center"><div class="avatar-circle"><i class="bi bi-person"></i></div><h3>Customer Name</h3><p class="text-muted">customer@example.com</p><span class="status-pill">Sample Profile</span></div></div><div class="col-lg-8"><div class="row g-3"><div class="col-md-6"><a class="account-link-card" href="{{ route('my-orders') }}"><i class="bi bi-box-seam"></i><h3>My Orders</h3><p>View your order history and status.</p></a></div><div class="col-md-6"><a class="account-link-card" href="{{ route('cart') }}"><i class="bi bi-bag-heart"></i><h3>Shopping Cart</h3><p>Review the desserts in your bag.</p></a></div></div><div class="form-panel mt-4"><h2>Profile Information</h2><p class="text-muted mb-0">Name, email, phone number, and address will be displayed here after account functionality is connected.</p></div></div></div></div></main>
+@endsection
