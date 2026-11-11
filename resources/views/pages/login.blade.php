@@ -1,4 +1,66 @@
 @extends('layouts.app')
 @section('content')
-<main class="auth-section"><div class="auth-card"><span class="eyebrow">WELCOME BACK</span><h1>Good to see you</h1><p>Sign in to continue to your Craveables account.</p><form class="needs-validation" novalidate><label class="form-label">Email Address</label><input type="email" class="form-control mb-3" required placeholder="Enter your email"><label class="form-label">Password</label><input type="password" class="form-control mb-3" required placeholder="Enter your password"><div class="text-end mb-3"><a href="#" class="text-link small">Forgot password?</a></div><button class="btn btn-primary-custom w-100" type="submit">Login</button></form><p class="auth-bottom">Don't have an account? <a href="{{ route('register') }}">Create one</a></p><small class="text-muted">Authentication will be implemented by Member 4.</small></div></main>
+<main class="auth-section">
+    <div class="auth-card">
+        <span class="eyebrow">WELCOME BACK</span>
+        <h1>Good to see you</h1>
+        <p>Sign in to continue to your Craveables account.</p>
+
+        @if(session('success'))
+            <div class="alert alert-success py-2 mb-3 small" role="alert">
+                <i class="bi bi-check-circle-fill me-1"></i> {{ session('success') }}
+            </div>
+        @endif
+
+        @if(session('error'))
+            <div class="alert alert-danger py-2 mb-3 small" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ session('error') }}
+            </div>
+        @endif
+
+        @if(session('info'))
+            <div class="alert alert-info py-2 mb-3 small" role="alert">
+                <i class="bi bi-info-circle-fill me-1"></i> {{ session('info') }}
+            </div>
+        @endif
+
+        @if($errors->any())
+            <div class="alert alert-danger py-2 mb-3 small" role="alert">
+                <ul class="mb-0 ps-3">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('login') }}" class="needs-validation" novalidate>
+            @csrf
+            <div class="mb-3 text-start">
+                <label class="form-label" for="loginEmail">Email Address</label>
+                <input id="loginEmail" type="email" name="email" value="{{ old('email') }}" class="form-control @error('email') is-invalid @enderror" required autocomplete="email" autofocus placeholder="Enter your email">
+            </div>
+
+            <div class="mb-3 text-start">
+                <label class="form-label" for="loginPassword">Password</label>
+                <input id="loginPassword" type="password" name="password" class="form-control @error('password') is-invalid @enderror" required autocomplete="current-password" placeholder="Enter your password">
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="form-check text-start">
+                    <input class="form-check-input" type="checkbox" name="remember" id="rememberMe" {{ old('remember') ? 'checked' : '' }}>
+                    <label class="form-check-label small text-muted" for="rememberMe">Remember me</label>
+                </div>
+                <a href="{{ route('contact') }}" class="text-link small">Need help?</a>
+            </div>
+
+            <button class="btn btn-primary-custom w-100" type="submit">Login</button>
+        </form>
+
+        <p class="auth-bottom mt-3">Don't have an account? <a href="{{ route('register') }}">Create one</a></p>
+        <div class="pt-2 border-top mt-3">
+            <small class="text-muted">Staff or Store Manager? <a href="{{ route('admin.login') }}" class="text-link">Admin Portal</a></small>
+        </div>
+    </div>
+</main>
 @endsection
