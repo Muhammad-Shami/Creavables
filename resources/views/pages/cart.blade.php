@@ -1,5 +1,211 @@
+
 @extends('layouts.app')
+
 @section('content')
-@include('components.page-hero',['eyebrow'=>'YOUR SWEET PICKS','heading'=>'Your shopping bag','subheading'=>'Your selected treats will appear here.'])
-<main class="section-pad"><div class="container"><div class="row g-4"><div class="col-lg-8"><div class="empty-state"><div class="empty-icon"><i class="bi bi-bag-heart"></i></div><h2>Your cart is waiting for something sweet</h2><p>This is the starter cart layout. Cart items and quantity updates will be connected later.</p><a href="{{ route('shop') }}" class="btn btn-primary-custom">Continue Shopping</a></div><div class="table-responsive starter-table mt-4"><table class="table align-middle"><thead><tr><th>Product</th><th>Price</th><th>Quantity</th><th>Subtotal</th></tr></thead><tbody><tr><td colspan="4" class="text-center text-muted py-4">Sample cart row placeholder</td></tr></tbody></table></div></div><div class="col-lg-4"><div class="summary-card"><h3>Cart Summary</h3><div class="summary-line"><span>Subtotal</span><strong>Rs. 0</strong></div><div class="summary-line"><span>Delivery</span><strong>To be calculated</strong></div><hr><div class="summary-line total"><span>Total</span><strong>Rs. 0</strong></div><a href="{{ route('checkout') }}" class="btn btn-primary-custom w-100 mt-3">Proceed to Checkout</a></div></div></div></div></main>
+
+@include('components.page-hero', [
+    'eyebrow' => 'YOUR SWEET SELECTION',
+    'heading' => 'Shopping Cart',
+    'subheading' => 'Review your delicious treats before checkout.'
+])
+
+<main class="section-pad">
+    <div class="container">
+
+        @if(session('success'))
+            <div class="alert alert-success">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if(session('error'))
+            <div class="alert alert-danger">
+                {{ session('error') }}
+            </div>
+        @endif
+
+        @if($errors->any())
+            <div class="alert alert-danger">
+                <ul class="mb-0">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @if($products->isEmpty())
+
+            <div class="text-center py-5">
+                <i class="bi bi-bag-x" style="font-size: 3rem;"></i>
+                <h2 class="mt-3">Your cart is empty!</h2>
+                <p class="text-muted">You haven't added any desserts yet.</p>
+
+                <a href="{{ route('shop') }}" class="btn btn-primary-custom mt-3">
+                    Continue Shopping
+                </a>
+            </div>
+
+        @else
+
+            <div class="row g-4">
+
+                <div class="col-lg-8">
+
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Price</th>
+                                    <th>Quantity</th>
+                                    <th>Subtotal</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @foreach($products as $product)
+
+                                    <tr>
+
+                                        <td>
+                                            <div class="d-flex align-items-center gap-3">
+
+                                                @if($product->image)
+                                                    <img
+                                                        src="{{ asset('storage/' . $product->image) }}"
+                                                        alt="{{ $product->name }}"
+                                                        style="width: 75px; height: 65px; object-fit: cover; border-radius: 8px;"
+                                                    >
+                                                @else
+                                                    <img
+                                                        src="https://placehold.co/100x80?text=Creavables"
+                                                        alt="{{ $product->name }}"
+                                                        style="width: 75px; height: 65px; object-fit: cover; border-radius: 8px;"
+                                                    >
+                                                @endif
+
+                                                <strong>{{ $product->name }}</strong>
+
+                                            </div>
+                                        </td>
+
+                                        <td>
+                                            Rs. {{ number_format((float) $product->price, 2) }}
+                                        </td>
+
+                                        <td>
+
+                                            <form
+                                                action="{{ route('cart.update', $product->product_id) }}"
+                                                method="POST"
+                                                class="d-flex align-items-center gap-2"
+                                            >
+
+                                                @csrf
+                                                @method('PUT')
+
+                                                <input
+                                                    type="number"
+                                                    name="quantity"
+                                                    value="{{ $product->quantity }}"
+                                                    min="1"
+                                                    max="99"
+                                                    class="form-control"
+                                                    style="width: 75px;"
+                                                    required
+                                                >
+
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-outline-primary btn-sm"
+                                                    title="Update Quantity"
+                                                >
+                                                    <i class="bi bi-arrow-repeat"></i>
+                                                </button>
+
+                                            </form>
+
+                                        </td>
+
+                                        <td>
+                                            <strong>
+                                                Rs. {{ number_format((float) $product->subtotal, 2) }}
+                                            </strong>
+                                        </td>
+
+                                        <td>
+
+                                            <form
+                                                action="{{ route('cart.remove', $product->product_id) }}"
+                                                method="POST"
+                                                onsubmit="return confirm('Are you sure you want to remove this product?');"
+                                            >
+
+                                                @csrf
+                                                @method('DELETE')
+
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-outline-danger btn-sm"
+                                                    title="Remove Product"
+                                                >
+                                                    <i class="bi bi-trash"></i>
+                                                    Remove
+                                                </button>
+
+                                            </form>
+
+                                        </td>
+
+                                    </tr>
+
+                                @endforeach
+
+                            </tbody>
+
+                        </table>
+                    </div>
+
+                    <a href="{{ route('shop') }}" class="btn btn-outline-secondary mt-3">
+                        Continue Shopping
+                    </a>
+
+                </div>
+
+                <div class="col-lg-4">
+
+                    <div class="summary-card">
+
+                        <h2>Cart Summary</h2>
+
+                        <div class="summary-line">
+                            <span>Total</span>
+
+                            <strong>
+                                Rs. {{ number_format((float) $total, 2) }}
+                            </strong>
+                        </div>
+
+                        <hr>
+
+                        <a href="{{ route('checkout') }}"
+                           class="btn btn-primary-custom w-100 mt-3">
+                            Proceed to Checkout
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        @endif
+
+    </div>
+</main>
+
 @endsection

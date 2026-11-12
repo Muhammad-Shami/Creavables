@@ -1,4 +1,74 @@
+
 @extends('layouts.admin')
+
 @section('content')
-<div class="admin-heading"><div><span class="eyebrow">CATALOGUE</span><h1>Add Product</h1><p>Basic product form layout.</p></div></div><div class="admin-panel form-panel"><form class="row g-3 needs-validation" novalidate><div class="col-md-6"><label class="form-label">Product Name</label><input class="form-control" required></div><div class="col-md-6"><label class="form-label">Category</label><select class="form-select" required><option value="">Choose category</option><option>Cakes</option><option>Cupcakes</option><option>Brownies</option><option>Cookies</option><option>Donuts</option><option>Cheesecakes</option><option>Pastries</option><option>Ice Cream</option><option>Dessert Boxes</option><option>Special Combos</option></select></div><div class="col-md-6"><label class="form-label">Price (PKR)</label><input type="number" class="form-control" min="0" required></div><div class="col-md-6"><label class="form-label">Product Image</label><input type="file" class="form-control" accept="image/*"></div><div class="col-12"><label class="form-label">Description</label><textarea class="form-control" rows="4"></textarea></div><div class="col-12"><button class="btn btn-primary-custom">Save Product</button></div></form></div>
+<div class="admin-heading">
+    <div>
+        <span class="eyebrow">CATALOGUE</span>
+        <h1>Add Product</h1>
+        <p>Add a new dessert to your shop.</p>
+    </div>
+</div>
+
+<div class="admin-panel form-panel">
+
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            @foreach ($errors->all() as $error)
+                <div>{{ $error }}</div>
+            @endforeach
+        </div>
+    @endif
+
+    <form action="{{ route('admin.store-product') }}"
+          method="POST" enctype="multipart/form-data" class="row g-3">
+        @csrf
+
+        <div class="col-md-6">
+            <label class="form-label">Product Name</label>
+            <input type="text" name="name" class="form-control"
+                   value="{{ old('name') }}" required maxlength="150">
+        </div>
+
+        <div class="col-md-6">
+            <label class="form-label">Category</label>
+            <select name="category_id" class="form-select" required>
+                <option value="">Choose category</option>
+                @foreach ($categories as $category)
+                    <option value="{{ $category->category_id }}"
+                        {{ old('category_id') == $category->category_id ? 'selected' : '' }}>
+                        {{ $category->category_name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="col-md-6">
+            <label class="form-label">Price (PKR)</label>
+            <input type="number" name="price" class="form-control"
+                   value="{{ old('price') }}" min="0.01" step="0.01" required>
+        </div>
+
+        <div class="col-md-6">
+            <label class="form-label">Product Image</label>
+            <input type="file" name="image" class="form-control"
+                   accept="image/*">
+            <small class="text-muted">Maximum image size: 2 MB</small>
+        </div>
+
+        <div class="col-12">
+            <label class="form-label">Description</label>
+            <textarea name="description" class="form-control"
+                      rows="4">{{ old('description') }}</textarea>
+        </div>
+
+        <div class="col-12">
+            <button type="submit" class="btn btn-primary-custom">
+                Save Product
+            </button>
+            <a href="{{ route('admin.products') }}"
+               class="btn btn-outline-secondary ms-2">Cancel</a>
+        </div>
+    </form>
+</div>
 @endsection

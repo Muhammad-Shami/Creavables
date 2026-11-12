@@ -1,19 +1,439 @@
 <?php
 namespace App\Http\Controllers;
+
 use Illuminate\View\View;
-class PageController extends Controller {
- private function page(string $view,string $title,array $data=[]): View { return view($view,array_merge(['pageTitle'=>$title],$data)); }
- private function catalog(): array { return require app_path('Support/catalog.php'); }
- public function home(): View { return $this->page('pages.home','Home',['catalog'=>$this->catalog()]); }
- public function about(): View { return $this->page('pages.about','About Us'); }
- public function shop(): View { return $this->page('pages.shop','Shop',['catalog'=>$this->catalog()]); }
- public function productDetails(): View { return $this->page('pages.product-details','Product Details'); }
- public function cart(): View { return $this->page('pages.cart','Shopping Cart'); }
- public function checkout(): View { return $this->page('pages.checkout','Checkout'); }
- public function login(): View { return $this->page('pages.login','Login'); }
- public function register(): View { return $this->page('pages.register','Register'); }
- public function contact(): View { return $this->page('pages.contact','Contact Us'); }
- public function confirmation(): View { return $this->page('pages.order-confirmation','Order Confirmation'); }
- public function account(): View { return $this->page('pages.my-account','My Account'); }
- public function orders(): View { return $this->page('pages.my-orders','My Orders'); }
+use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use App\Models\ContactMessage;
+
+class PageController extends Controller
+{
+    private function page(string $view, string $title, array $data = []): View
+    {
+        return view($view, array_merge(['pageTitle' => $title], $data));
+    }
+
+    private function catalog(): array
+    {
+        return require app_path('Support/catalog.php');
+    }
+
+    public function home(): View
+    {
+        return $this->page('pages.home', 'Home', ['catalog' => $this->catalog()]);
+    }
+
+    public function about(): View
+    {
+        return $this->page('pages.about', 'About Us');
+    }
+
+    public function shop(): View
+{
+    $products = \Illuminate\Support\Facades\DB::table('products')
+        ->leftJoin('categories', 'products.category_id', '=', 'categories.category_id')
+        ->select(
+            'products.product_id',
+            'products.name',
+            'products.description',
+            'products.price',
+            'products.image',
+            'categories.category_name'
+        )
+        ->orderByDesc('products.product_id')
+        ->get();
+
+    $categories = \Illuminate\Support\Facades\DB::table('categories')
+        ->orderBy('category_name')
+        ->get();
+
+    return $this->page('pages.shop', 'Shop', [
+        'products' => $products,
+        'categories' => $categories,
+    ]);
+}
+
+    public function productDetails(): View
+    {
+        return $this->page('pages.product-details', 'Product Details');
+    }
+
+   public function cart(Request $request): View
+{
+    $cart = $request->session()->get('cart', []);
+
+    $products = collect();
+
+    if (!empty($cart)) {
+        $products = \Illuminate\Support\Facades\DB::table('products')
+            ->whereIn('product_id', array_keys($cart))
+            ->get()
+            ->map(function ($product) use ($cart) {
+                $product->quantity = $cart[$product->product_id];
+                $product->subtotal = $product->price * $product->quantity;
+
+                return $product;
+            });
+    }
+
+    $total = $products->sum('subtotal');
+
+    return $this->page('pages.cart', 'Shopping Cart', [
+        'products' => $products,
+        'total' => $total,
+    ]);
+}
+
+    public function addToCart(Request $request, int $id): RedirectResponse
+{
+    $product = \Illuminate\Support\Facades\DB::table('products')
+        ->where('product_id', $id)
+        ->first();
+
+    if (!$product) {
+        abort(404);
+    }
+
+    $cart = $request->session()->get('cart', []);
+
+    $cart[$id] = ($cart[$id] ?? 0) + 1;
+
+    $request->session()->put('cart', $cart);
+
+    return redirect()->route('cart')
+        ->with('success', 'Product added to your cart successfully!');
+}
+
+// Update Cart Quantity
+public function updateCart(Request $request, int $id): RedirectResponse
+{
+    $validated = $request->validate([
+        'quantity' => 'required|integer|min:1|max:99',
+    ]);
+
+    $cart = session()->get('cart', []);
+
+    if (!isset($cart[$id])) {
+        return redirect()->route('cart')
+            ->with('error', 'Product not found in your cart.');
+    }
+
+    $cart[$id] = $validated['quantity'];
+
+    session()->put('cart', $cart);
+
+    return redirect()->route('cart')
+        ->with('success', 'Cart quantity updated successfully!');
+}
+
+
+// Remove Product from Cart
+public function removeFromCart(int $id): RedirectResponse
+{
+    $cart = session()->get('cart', []);
+
+    if (!isset($cart[$id])) {
+        return redirect()->route('cart')
+            ->with('error', 'Product not found in your cart.');
+    }
+
+    unset($cart[$id]);
+
+    session()->put('cart', $cart);
+
+    return redirect()->route('cart')
+        ->with('success', 'Product removed from your cart!');
+}
+   public function checkout(Request $request): View|RedirectResponse
+{
+    $cart = $request->session()->get('cart', []);
+
+    if (empty($cart)) {
+        return redirect()->route('shop')
+            ->with('error', 'Your cart is empty. Please add products first.');
+    }
+
+    $products = \Illuminate\Support\Facades\DB::table('products')
+        ->whereIn('product_id', array_keys($cart))
+        ->get()
+        ->map(function ($product) use ($cart) {
+            $product->quantity = $cart[$product->product_id];
+            $product->subtotal = $product->price * $product->quantity;
+
+            return $product;
+        });
+
+    if ($products->isEmpty()) {
+        return redirect()->route('shop')
+            ->with('error', 'Your cart is empty. Please add products first.');
+    }
+
+    $total = $products->sum('subtotal');
+
+    return $this->page('pages.checkout', 'Checkout', [
+        'products' => $products,
+        'total' => $total,
+    ]);
+}
+
+
+public function placeOrder(Request $request): RedirectResponse
+{
+    $validated = $request->validate([
+        'customer_name' => 'required|string|max:120',
+        'phone' => 'required|string|max:30',
+        'address' => 'required|string',
+        'city' => 'nullable|string|max:100',
+        'instructions' => 'nullable|string',
+        'payment_method' => 'required|in:Cash on Delivery',
+    ]);
+
+    $cart = $request->session()->get('cart', []);
+
+    if (empty($cart)) {
+        return redirect()->route('shop')
+            ->with('error', 'Your cart is empty. Please add products first.');
+    }
+
+    $products = \Illuminate\Support\Facades\DB::table('products')
+        ->whereIn('product_id', array_keys($cart))
+        ->get();
+
+    if ($products->isEmpty() || $products->count() !== count($cart)) {
+        return redirect()->route('cart')
+            ->with('error', 'Some products are no longer available. Please review your cart.');
+    }
+
+    foreach ($products as $product) {
+        if (!isset($cart[$product->product_id]) || (int) $cart[$product->product_id] < 1) {
+            return redirect()->route('cart')
+                ->with('error', 'Invalid product quantity in your cart.');
+        }
+    }
+
+    $total = 0;
+
+    foreach ($products as $product) {
+        $total += (float) $product->price * (int) $cart[$product->product_id];
+    }
+
+    $orderId = \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $products, $cart, $total) {
+
+        $orderId = \Illuminate\Support\Facades\DB::table('orders')->insertGetId([
+           'user_id' => \Illuminate\Support\Facades\Auth::id(),
+            'customer_name' => $validated['customer_name'],
+            'phone' => $validated['phone'],
+            'address' => $validated['address'],
+            'city' => $validated['city'] ?? null,
+            'instructions' => $validated['instructions'] ?? null,
+            'total' => $total,
+            'payment_method' => $validated['payment_method'],
+            'status' => 'Pending',
+        ], 'order_id');
+
+        foreach ($products as $product) {
+            $quantity = (int) $cart[$product->product_id];
+            $unitPrice = (float) $product->price;
+
+            \Illuminate\Support\Facades\DB::table('order details')->insert([
+                'order_id' => $orderId,
+                'product_id' => $product->product_id,
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
+                'subtotal' => $unitPrice * $quantity,
+            ]);
+        }
+
+        return $orderId;
+    });
+
+    $request->session()->forget('cart');
+
+    return redirect()->route('order-confirmation')
+        ->with('success', 'Your order has been placed successfully!')
+        ->with('order_id', $orderId);
+}
+
+
+    public function login(): View
+    {
+        return $this->page('pages.login', 'Login');
+    }
+
+public function authenticateCustomer(Request $request): RedirectResponse
+{
+    $credentials = $request->validate([
+        'email' => 'required|email',
+        'password' => 'required|string',
+    ]);
+
+    if (\Illuminate\Support\Facades\Auth::attempt(
+        $credentials + ['role' => 'customer']
+    )) {
+        $request->session()->regenerate();
+
+        return redirect()->route('home')
+            ->with('success', 'Welcome back! You are now logged in.');
+    }
+
+    return back()
+        ->withErrors([
+            'email' => 'The provided email or password is incorrect.',
+        ])
+        ->onlyInput('email');
+}
+
+    public function register(): View
+    {
+        return $this->page('pages.register', 'Register');
+    }
+
+public function storeRegistration(Request $request): RedirectResponse
+{
+    $validated = $request->validate([
+        'name' => 'required|string|max:120',
+        'email' => 'required|email|max:150|unique:Users,email',
+        'phone' => 'nullable|string|max:30',
+        'password' => 'required|string|min:8|confirmed',
+    ]);
+
+    $user = \App\Models\User::create([
+        'name' => $validated['name'],
+        'email' => $validated['email'],
+        'phone' => $validated['phone'] ?? null,
+        'password' => $validated['password'],
+        'role' => 'customer',
+    ]);
+
+    \Illuminate\Support\Facades\Auth::login($user);
+
+    $request->session()->regenerate();
+
+    return redirect()->route('home')
+        ->with('success', 'Your account has been created successfully!');
+}
+
+    public function contact(): View
+    {
+        return $this->page('pages.contact', 'Contact Us');
+    }
+
+    public function sendContact(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'email' => 'required|email|max:150',
+            'subject' => 'required|string|max:180',
+            'message' => 'required|string',
+        ]);
+
+        ContactMessage::create($validated + ['created_at' => now()]);
+
+        return redirect()->route('contact')
+            ->with('success', 'Your message has been sent successfully!');
+    }
+
+    public function confirmation(): View
+    {
+        return $this->page('pages.order-confirmation', 'Order Confirmation');
+    }
+
+    public function account(): View
+    {
+        return $this->page('pages.my-account', 'My Account');
+    }
+  
+    public function orders(): View
+{
+    $orders = \Illuminate\Support\Facades\DB::table('orders')
+        ->where('user_id', \Illuminate\Support\Facades\Auth::id())
+        ->orderByDesc('order_date')
+        ->get();
+
+    return view('pages.my-orders', [
+        'orders' => $orders,
+        'title' => 'My Orders',
+    ]);
+}
+public function orderDetails(int $id): View
+{
+    $order = \Illuminate\Support\Facades\DB::table('orders')
+        ->where('order_id', $id)
+        ->where('user_id', \Illuminate\Support\Facades\Auth::id())
+        ->first();
+
+    if (!$order) {
+        abort(404);
+    }
+
+    $orderItems = \Illuminate\Support\Facades\DB::table('order details as od')
+        ->leftJoin('products as p', 'od.product_id', '=', 'p.product_id')
+        ->where('od.order_id', $id)
+        ->select(
+            'od.product_id',
+            'od.quantity',
+            'od.unit_price',
+            'od.subtotal',
+            'p.name as product_name',
+            'p.image as product_image'
+        )
+        ->get();
+
+    return view('pages.order-details', [
+        'order' => $order,
+        'orderItems' => $orderItems,
+        'title' => 'Order Details',
+    ]);
+}
+
+ public function logoutCustomer(Request $request): RedirectResponse
+{
+    \Illuminate\Support\Facades\Auth::logout();
+
+    $request->session()->invalidate();
+
+    $request->session()->regenerateToken();
+
+    return redirect()->route('home')
+        ->with('success', 'You have been logged out successfully.');
+}
+
+public function updateProfile(Request $request): RedirectResponse
+{
+    $validated = $request->validate([
+        'name' => 'required|string|max:120',
+        'phone' => 'nullable|string|max:30',
+    ]);
+
+    $user = \Illuminate\Support\Facades\Auth::user();
+
+    $user->update([
+        'name' => $validated['name'],
+        'phone' => $validated['phone'] ?? null,
+    ]);
+
+    return redirect()->route('my-account')
+        ->with('success', 'Your profile has been updated successfully!');
+}
+
+public function changePassword(Request $request): RedirectResponse
+{
+    $validated = $request->validate([
+        'current_password' => 'required|current_password',
+        'new_password' => 'required|string|min:8|confirmed',
+    ], [
+        'current_password.current_password' => 'Your current password is incorrect.',
+        'new_password.confirmed' => 'New password confirmation does not match.',
+    ]);
+
+    $user = \Illuminate\Support\Facades\Auth::user();
+
+    $user->update([
+        'password' => $validated['new_password'],
+    ]);
+
+    return redirect()->route('my-account')
+        ->with('success', 'Your password has been changed successfully!');
+}
+   
 }

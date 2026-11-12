@@ -1,5 +1,168 @@
+
 @extends('layouts.app')
+
 @section('content')
-@include('components.page-hero',['eyebrow'=>'ALMOST THERE','heading'=>'Checkout','subheading'=>'A few details and your sweet order is on its way.'])
-<main class="section-pad"><div class="container"><form class="row g-4 needs-validation" novalidate><div class="col-lg-7"><div class="form-panel"><h2>Customer Information</h2><div class="row g-3"><div class="col-12"><label class="form-label">Full Name</label><input class="form-control" required placeholder="Your full name"></div><div class="col-md-6"><label class="form-label">Email</label><input type="email" class="form-control" required placeholder="you@example.com"></div><div class="col-md-6"><label class="form-label">Phone Number</label><input class="form-control" required placeholder="+92 3XX XXXXXXX"></div><div class="col-12"><label class="form-label">Complete Address</label><textarea class="form-control" rows="3" required placeholder="House, street, area..."></textarea></div><div class="col-md-6"><label class="form-label">City</label><input class="form-control" required placeholder="City"></div><div class="col-md-6"><label class="form-label">Additional Instructions</label><input class="form-control" placeholder="Optional"></div></div></div></div><div class="col-lg-5"><div class="summary-card"><h2>Order Summary</h2><p class="text-muted">Your order items will be listed here.</p><div class="summary-line"><span>Sample order total</span><strong>Rs. 0</strong></div><hr><h3 class="mt-4">Payment Method</h3><label class="payment-option"><input type="radio" name="payment" checked> <span><strong>Cash on Delivery</strong><small>Pay when your order arrives.</small></span></label><button class="btn btn-primary-custom w-100 mt-4" type="submit">Place Order</button><p class="small text-muted mt-3 mb-0">Order processing is not connected yet.</p></div></div></form></div></main>
+
+@include('components.page-hero', [
+    'eyebrow' => 'ALMOST THERE',
+    'heading' => 'Checkout',
+    'subheading' => 'A few details and your sweet order is on its way.'
+])
+
+<main class="section-pad">
+    <div class="container">
+
+        @if($errors->any())
+            <div class="alert alert-danger">
+                <ul class="mb-0">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form
+            action="{{ route('checkout.place') }}"
+            method="POST"
+            class="row g-4"
+        >
+            @csrf
+
+            <div class="col-lg-7">
+
+                <div class="form-panel">
+                    <h2>Customer Information</h2>
+
+                    <div class="row g-3">
+
+                        <div class="col-12">
+                            <label class="form-label">Full Name</label>
+                            <input
+                                type="text"
+                                name="customer_name"
+                                class="form-control"
+                                value="{{ old('customer_name') }}"
+                                required
+                                maxlength="120"
+                                placeholder="Your full name"
+                            >
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Phone Number</label>
+                            <input
+                                type="tel"
+                                name="phone"
+                                class="form-control"
+                                value="{{ old('phone') }}"
+                                required
+                                maxlength="30"
+                                placeholder="+92 3XX XXXXXXX"
+                            >
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">City</label>
+                            <input
+                                type="text"
+                                name="city"
+                                class="form-control"
+                                value="{{ old('city') }}"
+                                maxlength="100"
+                                placeholder="Your city"
+                            >
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Complete Address</label>
+                            <textarea
+                                name="address"
+                                class="form-control"
+                                rows="3"
+                                required
+                                placeholder="House, street, area..."
+                            >{{ old('address') }}</textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Additional Instructions</label>
+                            <textarea
+                                name="instructions"
+                                class="form-control"
+                                rows="2"
+                                placeholder="Optional delivery instructions"
+                            >{{ old('instructions') }}</textarea>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="col-lg-5">
+
+                <div class="summary-card">
+
+                    <h2>Order Summary</h2>
+
+                    @foreach($products as $product)
+
+                        <div class="summary-line">
+                            <span>
+                                {{ $product->name }}
+                                × {{ $product->quantity }}
+                            </span>
+
+                            <strong>
+                                Rs. {{ number_format((float) $product->subtotal, 2) }}
+                            </strong>
+                        </div>
+
+                    @endforeach
+
+                    <hr>
+
+                    <div class="summary-line">
+                        <strong>Total</strong>
+
+                        <strong>
+                            Rs. {{ number_format((float) $total, 2) }}
+                        </strong>
+                    </div>
+
+                    <hr>
+
+                    <h3 class="mt-4">Payment Method</h3>
+
+                    <label class="payment-option">
+                        <input
+                            type="radio"
+                            name="payment_method"
+                            value="Cash on Delivery"
+                            checked
+                        >
+
+                        <span>
+                            <strong>Cash on Delivery</strong>
+                            <small>Pay when your order arrives.</small>
+                        </span>
+                    </label>
+
+                    <button
+                        class="btn btn-primary-custom w-100 mt-4"
+                        type="submit"
+                    >
+                        Place Order
+                    </button>
+
+                </div>
+
+            </div>
+
+        </form>
+
+    </div>
+</main>
+
 @endsection
