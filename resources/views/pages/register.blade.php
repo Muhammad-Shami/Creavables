@@ -2,9 +2,7 @@
 @extends('layouts.app')
 
 @section('content')
-
 <main class="auth-section">
-
     <div class="auth-card">
 
         <span class="eyebrow">JOIN THE SWEET SIDE</span>
@@ -13,89 +11,135 @@
 
         <p>Save your details and keep your orders together.</p>
 
-        @if($errors->any())
-            <div class="alert alert-danger">
-                <ul class="mb-0">
-                    @foreach($errors->all() as $error)
+        @if (session('success'))
+            <div class="alert alert-success py-2 mb-3 small" role="alert">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="alert alert-danger py-2 mb-3 small" role="alert">
+                {{ session('error') }}
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="alert alert-danger py-2 mb-3 small text-start" role="alert">
+                <ul class="mb-0 ps-3">
+                    @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
                     @endforeach
                 </ul>
             </div>
         @endif
 
-        <form action="{{ route('register.store') }}" method="POST">
+        <form
+            method="POST"
+            action="{{ route('register.store') }}"
+            class="needs-validation text-start"
+            novalidate
+        >
             @csrf
 
-            <label class="form-label">Full Name</label>
+            <div class="mb-3">
+                <label class="form-label" for="regName">Full Name</label>
 
-            <input
-                type="text"
-                name="name"
-                class="form-control mb-3"
-                value="{{ old('name') }}"
-                required
-                maxlength="120"
-                placeholder="Your name"
-            >
+                <input
+                    id="regName"
+                    type="text"
+                    name="name"
+                    value="{{ old('name') }}"
+                    class="form-control"
+                    required
+                    maxlength="120"
+                    placeholder="Your full name"
+                    autocomplete="name"
+                    autofocus
+                >
+            </div>
 
-            <label class="form-label">Email Address</label>
+            <div class="mb-3">
+                <label class="form-label" for="regEmail">Email Address</label>
 
-            <input
-                type="email"
-                name="email"
-                class="form-control mb-3"
-                value="{{ old('email') }}"
-                required
-                maxlength="150"
-                placeholder="you@example.com"
-            >
+                <input
+                    id="regEmail"
+                    type="email"
+                    name="email"
+                    value="{{ old('email') }}"
+                    class="form-control"
+                    required
+                    maxlength="150"
+                    placeholder="you@example.com"
+                    autocomplete="email"
+                >
+            </div>
 
-            <label class="form-label">Phone Number</label>
+            <div class="mb-3">
+                <label class="form-label" for="regPhone">Phone Number</label>
 
-            <input
-                type="tel"
-                name="phone"
-                class="form-control mb-3"
-                value="{{ old('phone') }}"
-                maxlength="30"
-                placeholder="+92 3XX XXXXXXX"
-            >
+                <input
+                    id="regPhone"
+                    type="tel"
+                    name="phone"
+                    value="{{ old('phone') }}"
+                    class="form-control"
+                    maxlength="30"
+                    placeholder="+92 3XX XXXXXXX"
+                    autocomplete="tel"
+                >
+            </div>
 
-            <label class="form-label">Password</label>
+            <div class="mb-3">
+                <label class="form-label" for="password">Password</label>
 
-            <input
-                type="password"
-                name="password"
-                class="form-control mb-3"
-                required
-                minlength="8"
-                placeholder="Create a password"
-            >
+                <input
+                    id="password"
+                    type="password"
+                    name="password"
+                    class="form-control"
+                    required
+                    minlength="8"
+                    placeholder="Create a password (min 8 characters)"
+                    autocomplete="new-password"
+                >
+            </div>
 
-            <label class="form-label">Confirm Password</label>
+            <div class="mb-3">
+                <label class="form-label" for="confirmPassword">
+                    Confirm Password
+                </label>
 
-            <input
-                type="password"
-                name="password_confirmation"
-                class="form-control mb-3"
-                required
-                minlength="8"
-                placeholder="Repeat password"
-            >
+                <input
+                    id="confirmPassword"
+                    type="password"
+                    name="password_confirmation"
+                    class="form-control"
+                    required
+                    minlength="8"
+                    placeholder="Repeat your password"
+                    autocomplete="new-password"
+                >
+            </div>
 
-            <button class="btn btn-primary-custom w-100" type="submit">
+            <button class="btn btn-primary-custom w-100 mt-2" type="submit">
                 Create Account
             </button>
-
         </form>
 
-        <p class="auth-bottom">
+        <p class="auth-bottom mt-3">
             Already registered?
             <a href="{{ route('login') }}">Login</a>
         </p>
 
+        <div class="pt-2 border-top mt-3">
+            <small class="text-muted">
+                Staff or Store Manager?
+                <a href="{{ route('admin.login') }}" class="text-link">
+                    Admin Portal
+                </a>
+            </small>
+        </div>
+
     </div>
-
 </main>
-
 @endsection

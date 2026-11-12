@@ -2,9 +2,7 @@
 @extends('layouts.app')
 
 @section('content')
-
 <main class="auth-section">
-
     <div class="auth-card">
 
         <span class="eyebrow">WELCOME BACK</span>
@@ -13,60 +11,116 @@
 
         <p>Sign in to continue to your Creavables account.</p>
 
-        @if($errors->any())
-            <div class="alert alert-danger">
-                <ul class="mb-0">
-                    @foreach($errors->all() as $error)
+        @if (session('success'))
+            <div class="alert alert-success py-2 mb-3 small" role="alert">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="alert alert-danger py-2 mb-3 small" role="alert">
+                {{ session('error') }}
+            </div>
+        @endif
+
+        @if (session('info'))
+            <div class="alert alert-info py-2 mb-3 small" role="alert">
+                {{ session('info') }}
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="alert alert-danger py-2 mb-3 small" role="alert">
+                <ul class="mb-0 ps-3">
+                    @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
                     @endforeach
                 </ul>
             </div>
         @endif
 
-        @if(session('success'))
-            <div class="alert alert-success">
-                {{ session('success') }}
-            </div>
-        @endif
-
-        <form action="{{ route('login.authenticate') }}" method="POST">
-
+        <form
+            action="{{ route('login.authenticate') }}"
+            method="POST"
+            class="needs-validation"
+            novalidate
+        >
             @csrf
 
-            <label class="form-label">Email Address</label>
+            <div class="mb-3 text-start">
+                <label class="form-label" for="loginEmail">
+                    Email Address
+                </label>
 
-            <input
-                type="email"
-                name="email"
-                class="form-control mb-3"
-                value="{{ old('email') }}"
-                required
-                placeholder="Enter your email"
-            >
+                <input
+                    id="loginEmail"
+                    type="email"
+                    name="email"
+                    value="{{ old('email') }}"
+                    class="form-control"
+                    required
+                    autocomplete="email"
+                    autofocus
+                    placeholder="Enter your email"
+                >
+            </div>
 
-            <label class="form-label">Password</label>
+            <div class="mb-3 text-start">
+                <label class="form-label" for="loginPassword">
+                    Password
+                </label>
 
-            <input
-                type="password"
-                name="password"
-                class="form-control mb-3"
-                required
-                placeholder="Enter your password"
-            >
+                <input
+                    id="loginPassword"
+                    type="password"
+                    name="password"
+                    class="form-control"
+                    required
+                    autocomplete="current-password"
+                    placeholder="Enter your password"
+                >
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="form-check text-start">
+                    <input
+                        class="form-check-input"
+                        type="checkbox"
+                        name="remember"
+                        id="rememberMe"
+                        value="1"
+                        {{ old('remember') ? 'checked' : '' }}
+                    >
+
+                    <label class="form-check-label small text-muted" for="rememberMe">
+                        Remember me
+                    </label>
+                </div>
+
+                <a href="{{ route('contact') }}" class="text-link small">
+                    Need help?
+                </a>
+            </div>
 
             <button class="btn btn-primary-custom w-100" type="submit">
                 Login
             </button>
-
         </form>
 
-        <p class="auth-bottom">
+        <p class="auth-bottom mt-3">
             Don't have an account?
             <a href="{{ route('register') }}">Create one</a>
         </p>
 
+        <div class="pt-2 border-top mt-3">
+            <small class="text-muted">
+                Staff or Store Manager?
+                <a href="{{ route('admin.login') }}" class="text-link">
+                    Admin Portal
+                </a>
+            </small>
+        </div>
+
     </div>
-
 </main>
-
 @endsection

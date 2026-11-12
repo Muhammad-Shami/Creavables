@@ -6,11 +6,23 @@
 @include('components.page-hero', [
     'eyebrow' => 'A LITTLE LOOK BACK',
     'heading' => 'My Orders',
-    'subheading' => 'Keep track of your sweet orders.'
+    'subheading' => 'Keep track of your personal sweet orders.'
 ])
 
 <main class="section-pad">
     <div class="container">
+
+        @if (session('success'))
+            <div class="alert alert-success mb-4">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="alert alert-danger mb-4">
+                {{ session('error') }}
+            </div>
+        @endif
 
         <div class="starter-table table-responsive">
             <table class="table align-middle">
@@ -32,10 +44,12 @@
                     @forelse($orders as $order)
 
                         <tr>
-                            <td>#{{ $order->order_id }}</td>
+                            <td>
+                                <strong>#{{ $order->order_id }}</strong>
+                            </td>
 
                             <td>
-                                {{ \Carbon\Carbon::parse($order->order_date)->format('d M Y') }}
+                                {{ \Illuminate\Support\Carbon::parse($order->order_date)->format('d M Y, h:i A') }}
                             </td>
 
                             <td>
@@ -44,20 +58,26 @@
                             </td>
 
                             <td>
-                                Rs {{ number_format($order->total, 2) }}
+                                <strong>
+                                    Rs. {{ number_format((float) $order->total, 2) }}
+                                </strong>
                             </td>
 
-                            <td>{{ $order->payment_method }}</td>
+                            <td>
+                                {{ $order->payment_method }}
+                            </td>
 
                             <td>
-                                <span class="badge bg-info">
+                                <span class="status-pill">
                                     {{ $order->status }}
                                 </span>
                             </td>
 
                             <td>
-                                <a href="{{ route('my-orders.details', $order->order_id) }}"
-                                   class="btn btn-primary-custom btn-sm">
+                                <a
+                                    href="{{ route('my-orders.details', $order->order_id) }}"
+                                    class="btn btn-primary-custom btn-sm"
+                                >
                                     View Details
                                 </a>
                             </td>
@@ -67,6 +87,7 @@
 
                         <tr>
                             <td colspan="7" class="text-center py-5">
+
                                 <i class="bi bi-receipt empty-table-icon"></i>
 
                                 <h3 class="mt-3">No orders to show yet</h3>
@@ -78,6 +99,7 @@
                                 <a href="{{ route('shop') }}" class="btn btn-primary-custom">
                                     Explore Desserts
                                 </a>
+
                             </td>
                         </tr>
 
@@ -90,5 +112,4 @@
 
     </div>
 </main>
-
 @endsection

@@ -2,88 +2,163 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\Auth\CustomerAuthController;
 use App\Http\Controllers\Admin\AdminPageController as Admin;
 
-// Website Routes
+/*
+|--------------------------------------------------------------------------
+| Public Storefront Routes
+|--------------------------------------------------------------------------
+*/
+
 Route::get('/', [PageController::class, 'home'])->name('home');
 Route::get('/about', [PageController::class, 'about'])->name('about');
 Route::get('/shop', [PageController::class, 'shop'])->name('shop');
 Route::get('/product-details', [PageController::class, 'productDetails'])->name('product-details');
+
+/*
+|--------------------------------------------------------------------------
+| Cart and Checkout Routes
+|--------------------------------------------------------------------------
+*/
+
 Route::get('/cart', [PageController::class, 'cart'])->name('cart');
-Route::post('/cart/add/{id}', [PageController::class, 'addToCart'])->name('cart.add');
-// Update Cart Quantity
+
+Route::post('/cart/add/{id}', [PageController::class, 'addToCart'])
+    ->name('cart.add');
+
 Route::put('/cart/update/{id}', [PageController::class, 'updateCart'])
     ->name('cart.update');
 
-// Remove Product from Cart
 Route::delete('/cart/remove/{id}', [PageController::class, 'removeFromCart'])
     ->name('cart.remove');
-Route::get('/checkout', [PageController::class, 'checkout'])->name('checkout');
-Route::post('/checkout', [PageController::class, 'placeOrder'])->name('checkout.place');
 
-Route::get('/login', [PageController::class, 'login'])->name('login');
-Route::post('/login', [PageController::class, 'authenticateCustomer'])->name('login.authenticate');
+Route::get('/checkout', [PageController::class, 'checkout'])
+    ->name('checkout');
 
-Route::get('/register', [PageController::class, 'register'])->name('register');
-Route::post('/register', [PageController::class, 'storeRegistration'])->name('register.store');
+Route::post('/checkout', [PageController::class, 'placeOrder'])
+    ->name('checkout.place');
 
-Route::get('/contact', [PageController::class, 'contact'])->name('contact');
-Route::post('/contact', [PageController::class, 'sendContact'])->name('contact.send');
+/*
+|--------------------------------------------------------------------------
+| Customer Authentication Routes
+|--------------------------------------------------------------------------
+*/
 
-Route::get('/order-confirmation', [PageController::class, 'confirmation'])->name('order-confirmation');
+Route::get('/login', [CustomerAuthController::class, 'showLogin'])
+    ->name('login');
 
-// Customer Logout
-Route::post('/logout', [PageController::class, 'logoutCustomer'])
-    ->middleware('auth')
-    ->name('logout');
+Route::post('/login', [CustomerAuthController::class, 'login'])
+    ->name('login.authenticate');
 
-// Protected Customer Routes
-Route::get('/my-account', [PageController::class, 'account'])
-    ->middleware('auth')
-    ->name('my-account');
+Route::get('/register', [CustomerAuthController::class, 'showRegister'])
+    ->name('register');
 
-Route::get('/my-orders', [PageController::class, 'orders'])
-    ->middleware('auth')
-    ->name('my-orders');
+Route::post('/register', [CustomerAuthController::class, 'register'])
+    ->name('register.store');
 
-  // Customer Order Details
-Route::get('/my-orders/{id}', [PageController::class, 'orderDetails'])
-    ->middleware('auth')
-    ->name('my-orders.details');  
+/*
+|--------------------------------------------------------------------------
+| Contact and Order Confirmation Routes
+|--------------------------------------------------------------------------
+*/
 
-Route::put('/my-account/update', [PageController::class, 'updateProfile'])
-    ->middleware('auth')
-    ->name('my-account.update'); 
+Route::get('/contact', [PageController::class, 'contact'])
+    ->name('contact');
 
- // Customer Change Password
-Route::put('/my-account/change-password', [PageController::class, 'changePassword'])
-    ->middleware('auth')
-    ->name('my-account.change-password');   
+Route::post('/contact', [PageController::class, 'sendContact'])
+    ->name('contact.send');
 
-// Admin Login (Public)
+Route::get('/order-confirmation', [PageController::class, 'confirmation'])
+    ->name('order-confirmation');
+
+/*
+|--------------------------------------------------------------------------
+| Protected Customer Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth.customer')->group(function () {
+
+    Route::post('/logout', [CustomerAuthController::class, 'logout'])
+        ->name('logout');
+
+    Route::get('/my-account', [PageController::class, 'account'])
+        ->name('my-account');
+
+    Route::get('/my-orders', [PageController::class, 'orders'])
+        ->name('my-orders');
+
+    Route::get('/my-orders/{id}', [PageController::class, 'orderDetails'])
+        ->name('my-orders.details');
+
+    Route::put('/my-account/update', [PageController::class, 'updateProfile'])
+        ->name('my-account.update');
+
+    Route::put('/my-account/change-password', [PageController::class, 'changePassword'])
+        ->name('my-account.change-password');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Admin Authentication Routes
+|--------------------------------------------------------------------------
+*/
+
 Route::prefix('admin')->name('admin.')->group(function () {
-    Route::get('/login', [Admin::class, 'login'])->name('login');
-    Route::post('/login', [Admin::class, 'authenticate'])->name('authenticate');
+
+    Route::get('/login', [Admin::class, 'login'])
+        ->name('login');
+
+    Route::post('/login', [Admin::class, 'authenticate'])
+        ->name('authenticate');
+
 });
 
-// Protected Admin Routes
-Route::prefix('admin')->name('admin.')->middleware('admin')->group(function () {
+/*
+|--------------------------------------------------------------------------
+| Protected Admin Routes
+|--------------------------------------------------------------------------
+*/
 
-    Route::post('/logout', [Admin::class, 'logout'])->name('logout');
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware('auth.admin')
+    ->group(function () {
 
-    Route::get('/dashboard', [Admin::class, 'dashboard'])->name('dashboard');
-    Route::get('/products', [Admin::class, 'products'])->name('products');
+        Route::post('/logout', [Admin::class, 'logout'])
+            ->name('logout');
 
-    Route::get('/add-product', [Admin::class, 'addProduct'])->name('add-product');
-    Route::post('/add-product', [Admin::class, 'storeProduct'])->name('store-product');
+        Route::get('/dashboard', [Admin::class, 'dashboard'])
+            ->name('dashboard');
 
-    Route::get('/edit-product/{id}', [Admin::class, 'editProduct'])->name('edit-product');
-    Route::put('/edit-product/{id}', [Admin::class, 'updateProduct'])->name('update-product');
-    Route::delete('/delete-product/{id}', [Admin::class, 'deleteProduct'])->name('delete-product');
+        Route::get('/products', [Admin::class, 'products'])
+            ->name('products');
 
-    Route::get('/orders', [Admin::class, 'orders'])->name('orders');
-    Route::get('/orders/{id}', [Admin::class, 'orderDetails'])->name('order-details');
-    Route::put('/orders/{id}/status', [Admin::class, 'updateOrderStatus'])->name('update-order-status');
+        Route::get('/add-product', [Admin::class, 'addProduct'])
+            ->name('add-product');
 
-    Route::get('/customers', [Admin::class, 'customers'])->name('customers');
-});
+        Route::post('/add-product', [Admin::class, 'storeProduct'])
+            ->name('store-product');
+
+        Route::get('/edit-product/{id}', [Admin::class, 'editProduct'])
+            ->name('edit-product');
+
+        Route::put('/edit-product/{id}', [Admin::class, 'updateProduct'])
+            ->name('update-product');
+
+        Route::delete('/delete-product/{id}', [Admin::class, 'deleteProduct'])
+            ->name('delete-product');
+
+        Route::get('/orders', [Admin::class, 'orders'])
+            ->name('orders');
+
+        Route::get('/orders/{id}', [Admin::class, 'orderDetails'])
+            ->name('order-details');
+
+        Route::put('/orders/{id}/status', [Admin::class, 'updateOrderStatus'])
+            ->name('update-order-status');
+
+        Route::get('/customers', [Admin::class, 'customers'])
+            ->name('customers');
+    });

@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
@@ -13,6 +14,9 @@ use Illuminate\View\View;
 
 class CustomerAuthController extends Controller
 {
+    /**
+     * Display the customer login view.
+     */
     public function showLogin(): View|RedirectResponse
     {
         if (Auth::check()) {
@@ -26,6 +30,9 @@ class CustomerAuthController extends Controller
         ]);
     }
 
+    /**
+     * Handle a customer login request.
+     */
     public function login(Request $request): RedirectResponse
     {
         $request->validate([
@@ -65,7 +72,7 @@ class CustomerAuthController extends Controller
 
             return back()
                 ->withInput($request->only('email'))
-                ->with('error', 'Please sign in via the Admin Login portal.');
+                ->with('error', 'This account has administrator privileges. Please sign in via the Admin Login portal.');
         }
 
         RateLimiter::clear($throttleKey);
@@ -78,6 +85,9 @@ class CustomerAuthController extends Controller
             ->with('success', "Welcome back, {$user->name}!");
     }
 
+    /**
+     * Display the customer registration view.
+     */
     public function showRegister(): View|RedirectResponse
     {
         if (Auth::check()) {
@@ -91,6 +101,9 @@ class CustomerAuthController extends Controller
         ]);
     }
 
+    /**
+     * Handle a customer registration request.
+     */
     public function register(Request $request): RedirectResponse
     {
         $request->validate([
@@ -98,6 +111,10 @@ class CustomerAuthController extends Controller
             'email' => ['required', 'string', 'email', 'max:150', 'unique:Users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'email.unique' => 'An account with this email address already exists. Please login instead.',
+            'password.confirmed' => 'The password confirmation does not match.',
+            'password.min' => 'The password must be at least 8 characters long.',
         ]);
 
         $user = User::create([
@@ -118,6 +135,9 @@ class CustomerAuthController extends Controller
             ->with('success', "Welcome to Creavables, {$user->name}! Your account has been created successfully.");
     }
 
+    /**
+     * Log the customer out of the application.
+     */
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
