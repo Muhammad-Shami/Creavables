@@ -1,0 +1,345 @@
+body.admin-body{background:#f8f3ef}.admin-sidebar{width:250px;position:fixed;inset:0 auto 0 0;background:#4b3024;color:#fff;padding:28px 20px;display:flex;flex-direction:column;z-index:20}.admin-sidebar .brand-mark{color:#fff;font-size:24px;margin-bottom:32px}.admin-sidebar small{color:#d5b6a6;font-size:9px;letter-spacing:2px;margin:0 0 15px 10px}.admin-sidebar nav a,.admin-back{display:flex;align-items:center;gap:12px;padding:12px 13px;border-radius:10px;color:#eadbd1;font-size:12px;margin:3px 0}.admin-sidebar nav a:hover,.admin-back:hover{background:#6a4837;color:#fff}.admin-back{margin-top:auto}.admin-main{margin-left:250px;min-height:100vh}.admin-topbar{height:72px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 32px;box-shadow:0 3px 15px rgba(0,0,0,.04);font-size:12px}.admin-content{padding:35px}.admin-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px}.admin-heading h1{font-size:34px;margin:0}.admin-heading p{color:#88766e;margin:5px 0 0;font-size:12px}.stat-card,.admin-panel{background:#fff;border-radius:16px;padding:24px;box-shadow:0 7px 25px rgba(90,56,37,.05)}.stat-card{position:relative;min-height:150px}.stat-card span,.stat-card small{display:block;color:#88766e;font-size:11px}.stat-card strong{display:block;font-size:32px;color:#5A3825;margin:8px 0}.stat-card>i{position:absolute;right:22px;top:23px;font-size:27px;color:#d69a98}.admin-panel h2{font-size:22px}.admin-panel p{color:#88766e;font-size:12px}.admin-panel .table{font-size:12px}.admin-login-bg{min-height:100vh}.admin-login-bg+.site-footer{display:none}@media(max-width:991px){.admin-sidebar{transform:translateX(-100%);transition:.2s}.admin-sidebar.show{transform:translateX(0)}.admin-main{margin-left:0}.admin-content{padding:22px}.admin-topbar{padding:0 18px}}@media(max-width:575px){.admin-heading{align-items:flex-start;gap:15px;flex-direction:column}.admin-heading h1{font-size:29px}}
+
+.admin-sidebar nav a.active{background:#6a4837;color:#fff}.admin-panel .btn-outline-custom{text-decoration:none}
+
+/* ===== CRAVEABLES ADMIN RESPONSIVE COMPLETE ===== */
+
+.admin-body {
+    min-width: 320px;
+    overflow-x: hidden;
+}
+
+.admin-sidebar {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.admin-sidebar nav a {
+    min-height: 42px;
+}
+
+.admin-main {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.admin-content {
+    min-width: 0;
+}
+
+.admin-content .row {
+    min-width: 0;
+}
+
+.admin-content .admin-panel {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.admin-content .table {
+    width: 100%;
+    white-space: nowrap;
+}
+
+.admin-content .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.admin-content input,
+.admin-content select,
+.admin-content textarea {
+    max-width: 100%;
+}
+
+.admin-content img {
+    max-width: 100%;
+    height: auto;
+}
+
+#adminMenuToggle {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 991px) {
+    .admin-sidebar {
+        width: min(280px, 85vw);
+        z-index: 1050;
+        box-shadow: 8px 0 28px rgba(0,0,0,.18);
+    }
+
+    .admin-sidebar.show {
+        transform: translateX(0);
+    }
+
+    .admin-main {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .admin-topbar {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        min-height: 64px;
+        height: auto;
+        gap: 12px;
+        padding: 12px 18px;
+    }
+
+    .admin-content {
+        padding: 24px 20px;
+    }
+
+    .stat-card {
+        min-height: 130px;
+    }
+
+    .admin-panel {
+        padding: 20px;
+    }
+}
+
+@media (max-width: 767px) {
+    .admin-topbar {
+        flex-wrap: wrap;
+        padding: 12px 14px;
+    }
+
+    .admin-topbar > div {
+        min-width: 0;
+    }
+
+    .admin-topbar > div:last-child {
+        gap: 8px !important;
+        flex-wrap: wrap;
+    }
+
+    .admin-content {
+        padding: 20px 14px;
+    }
+
+    .admin-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .admin-heading h1 {
+        font-size: 27px;
+        overflow-wrap: anywhere;
+    }
+
+    .admin-heading .btn,
+    .admin-heading a.btn {
+        max-width: 100%;
+    }
+
+    .stat-card {
+        padding: 19px;
+        min-height: 120px;
+    }
+
+    .stat-card strong {
+        font-size: 27px;
+    }
+
+    .admin-panel {
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    .admin-panel h2 {
+        font-size: 19px;
+    }
+
+    .admin-content .table {
+        font-size: 11px;
+    }
+
+    .admin-content .table th,
+    .admin-content .table td {
+        padding: 9px 8px;
+        vertical-align: middle;
+    }
+
+    .admin-content .form-label {
+        font-size: 13px;
+    }
+}
+
+@media (max-width: 575px) {
+    .admin-topbar {
+        padding: 10px 12px;
+    }
+
+    .admin-topbar > div:first-of-type {
+        font-size: 12px;
+    }
+
+    .admin-topbar > div:last-child .text-link {
+        display: none;
+    }
+
+    .admin-content {
+        padding: 16px 11px;
+    }
+
+    .admin-heading h1 {
+        font-size: 24px;
+    }
+
+    .admin-heading p {
+        font-size: 11px;
+    }
+
+    .stat-card {
+        padding: 16px;
+        min-height: 110px;
+    }
+
+    .stat-card strong {
+        font-size: 24px;
+    }
+
+    .stat-card > i {
+        right: 14px;
+        top: 17px;
+        font-size: 21px;
+    }
+
+    .admin-panel {
+        padding: 13px;
+    }
+
+    .admin-panel .pagination {
+        justify-content: center;
+    }
+
+    .admin-panel .pagination .page-link {
+        min-width: 32px;
+        height: 32px;
+        padding: 5px 8px;
+    }
+
+    .admin-content .btn {
+        white-space: normal;
+    }
+}
+
+@media (max-width: 380px) {
+    .admin-topbar {
+        gap: 7px;
+    }
+
+    .admin-topbar > div:first-of-type {
+        font-size: 11px;
+    }
+
+    .admin-content {
+        padding: 13px 8px;
+    }
+
+    .admin-panel {
+        padding: 11px;
+    }
+}
+/* Compact Bootstrap 5 admin pagination */
+.admin-content .pagination {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    width: auto;
+    gap: 4px;
+    margin: 12px 0 0;
+}
+
+.admin-content .pagination .page-item {
+    flex: 0 0 auto;
+    width: auto;
+}
+
+.admin-content .pagination .page-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 32px;
+    height: 32px;
+    padding: 4px 9px;
+    font-size: 12px;
+    line-height: 1;
+    border-radius: 6px;
+}
+
+.admin-content .pagination .page-item:first-child .page-link,
+.admin-content .pagination .page-item:last-child .page-link {
+    min-width: 32px;
+    padding: 4px 8px;
+}
+
+.admin-content .pagination .page-link svg {
+    width: 13px;
+    height: 13px;
+}
+
+@media (max-width: 575px) {
+    .admin-content .pagination {
+        justify-content: center;
+        gap: 3px;
+    }
+
+    .admin-content .pagination .page-link {
+        min-width: 29px;
+        height: 29px;
+        padding: 3px 7px;
+        font-size: 11px;
+    }
+}
+/* Craveables Brown Pagination Theme */
+.admin-content .pagination {
+    --bs-pagination-color: #5A3825;
+    --bs-pagination-bg: #fff;
+    --bs-pagination-border-color: #e8d8ce;
+    --bs-pagination-hover-color: #fff;
+    --bs-pagination-hover-bg: #6a4837;
+    --bs-pagination-hover-border-color: #6a4837;
+    --bs-pagination-focus-color: #fff;
+    --bs-pagination-focus-bg: #6a4837;
+    --bs-pagination-active-color: #fff;
+    --bs-pagination-active-bg: #5A3825;
+    --bs-pagination-active-border-color: #5A3825;
+    --bs-pagination-disabled-color: #b8a69b;
+    --bs-pagination-disabled-bg: #f8f3ef;
+    --bs-pagination-disabled-border-color: #e8d8ce;
+}
+
+.admin-content .pagination .page-link {
+    color: #5A3825;
+    background-color: #fff;
+    border-color: #e8d8ce;
+}
+
+.admin-content .pagination .page-link:hover {
+    color: #fff;
+    background-color: #6a4837;
+    border-color: #6a4837;
+}
+
+.admin-content .pagination .page-item.active .page-link {
+    color: #fff;
+    background-color: #5A3825;
+    border-color: #5A3825;
+}
+
+.admin-content .pagination .page-item.disabled .page-link {
+    color: #b8a69b;
+    background-color: #f8f3ef;
+    border-color: #e8d8ce;
+}
+
+.admin-content .pagination .page-link:focus {
+    box-shadow: 0 0 0 .2rem rgba(90, 56, 37, .18);
+}

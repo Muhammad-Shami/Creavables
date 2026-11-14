@@ -1,0 +1,210 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\PageController;
+use App\Http\Controllers\Auth\CustomerAuthController;
+use App\Http\Controllers\Admin\AdminPageController as Admin;
+use App\Http\Controllers\Admin\AdminCategoryController;
+use App\Http\Controllers\Admin\AdminContactMessageController;
+use App\Http\Controllers\Admin\AdminCustomerController;
+use App\Http\Controllers\Admin\CustomCakeRequestController as AdminCustomCakeRequests;
+use App\Http\Controllers\CustomCakeController;
+
+/*
+|--------------------------------------------------------------------------
+| Public Storefront Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/', [PageController::class, 'home'])->name('home');
+Route::get('/about', [PageController::class, 'about'])->name('about');
+Route::get('/shop', [PageController::class, 'shop'])->name('shop');
+
+// Customized cake enquiries are separate from normal cart checkout.
+Route::get('/customize-cake', [CustomCakeController::class, 'create'])->name('custom-cake.create');
+Route::post('/customize-cake', [CustomCakeController::class, 'store'])->name('custom-cake.store');
+Route::get('/customize-cake/request/{token}', [CustomCakeController::class, 'track'])->name('custom-cake.track');
+
+// Optional ID allows the product card to open the selected product.
+// Without an ID, the controller redirects the visitor back to the shop.
+Route::get('/product-details/{id?}', [PageController::class, 'productDetails'])
+    ->name('product-details');
+
+/*
+|--------------------------------------------------------------------------
+| Cart and Checkout Routes (Member 3)
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/cart', [PageController::class, 'cart'])->name('cart');
+
+Route::post('/cart/add/{id}', [PageController::class, 'addToCart'])
+    ->name('cart.add');
+
+Route::put('/cart/update/{id}', [PageController::class, 'updateCart'])
+    ->name('cart.update');
+
+Route::delete('/cart/remove/{id}', [PageController::class, 'removeFromCart'])
+    ->name('cart.remove');
+
+Route::get('/checkout', [PageController::class, 'checkout'])
+    ->name('checkout');
+
+Route::post('/checkout', [PageController::class, 'placeOrder'])
+    ->name('checkout.place');
+
+/*
+|--------------------------------------------------------------------------
+| Customer Authentication Routes (Member 4)
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/login', [CustomerAuthController::class, 'showLogin'])
+    ->name('login');
+
+Route::post('/login', [CustomerAuthController::class, 'login'])
+    ->name('login.authenticate');
+
+Route::get('/register', [CustomerAuthController::class, 'showRegister'])
+    ->name('register');
+
+Route::post('/register', [CustomerAuthController::class, 'register'])
+    ->name('register.store');
+
+/*
+|--------------------------------------------------------------------------
+| Contact and Order Confirmation Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/contact', [PageController::class, 'contact'])
+    ->name('contact');
+
+Route::post('/contact', [PageController::class, 'sendContact'])
+    ->name('contact.send');
+
+Route::get('/order-confirmation', [PageController::class, 'confirmation'])
+    ->name('order-confirmation');
+
+/*
+|--------------------------------------------------------------------------
+| Protected Customer Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth.customer')->group(function () {
+    Route::post('/logout', [CustomerAuthController::class, 'logout'])
+        ->name('logout');
+
+    Route::get('/my-account', [PageController::class, 'account'])
+        ->name('my-account');
+
+    Route::get('/my-orders', [PageController::class, 'orders'])
+        ->name('my-orders');
+
+    Route::get('/my-orders/{id}', [PageController::class, 'orderDetails'])
+        ->name('my-orders.details');
+
+    Route::put('/my-account/update', [PageController::class, 'updateProfile'])
+        ->name('my-account.update');
+
+    Route::put('/my-account/change-password', [PageController::class, 'changePassword'])
+        ->name('my-account.change-password');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Admin Authentication Routes (Member 5)
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('admin')->name('admin.')->group(function () {
+    Route::get('/login', [Admin::class, 'login'])->name('login');
+
+    Route::post('/login', [Admin::class, 'authenticate'])
+        ->name('authenticate');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Protected Admin Routes (Member 5)
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware('auth.admin')
+    ->group(function () {
+        Route::post('/logout', [Admin::class, 'logout'])
+            ->name('logout');
+
+        Route::get('/dashboard', [Admin::class, 'dashboard'])
+            ->name('dashboard');
+
+        Route::get('/products', [Admin::class, 'products'])
+            ->name('products');
+
+        Route::get('/add-product', [Admin::class, 'addProduct'])
+            ->name('add-product');
+
+        Route::post('/add-product', [Admin::class, 'storeProduct'])
+            ->name('store-product');
+
+        Route::get('/edit-product', function () {
+            return redirect()->route('admin.products');
+        });
+
+        Route::get('/edit-product/{id}', [Admin::class, 'editProduct'])
+            ->name('edit-product');
+
+        Route::put('/edit-product/{id}', [Admin::class, 'updateProduct'])
+            ->name('update-product');
+
+        Route::delete('/delete-product/{id}', [Admin::class, 'deleteProduct'])
+            ->name('delete-product');
+
+        Route::get('/orders', [Admin::class, 'orders'])
+            ->name('orders');
+
+        Route::get('/orders/{id}', [Admin::class, 'orderDetails'])
+            ->name('order-details');
+
+        Route::put('/orders/{id}/status', [Admin::class, 'updateOrderStatus'])
+            ->name('update-order-status');
+
+        Route::post('/orders/{id}/mark-balance-paid', [Admin::class, 'markBalanceAsPaid'])
+            ->name('mark-balance-paid');
+
+        Route::get('/customers', [AdminCustomerController::class, 'index'])
+            ->name('customers');
+
+        Route::get('/customers/{id}', [AdminCustomerController::class, 'show'])
+            ->name('customers.show');
+
+        Route::get('/categories', [AdminCategoryController::class, 'index'])
+            ->name('categories.index');
+        Route::post('/categories', [AdminCategoryController::class, 'store'])
+            ->name('categories.store');
+        Route::put('/categories/{id}', [AdminCategoryController::class, 'update'])
+            ->name('categories.update');
+        Route::delete('/categories/{id}', [AdminCategoryController::class, 'destroy'])
+            ->name('categories.destroy');
+
+        Route::get('/contact-messages', [AdminContactMessageController::class, 'index'])
+            ->name('contact-messages.index');
+        Route::get('/contact-messages/{id}', [AdminContactMessageController::class, 'show'])
+            ->name('contact-messages.show');
+        Route::post('/contact-messages/{id}/toggle-read', [AdminContactMessageController::class, 'toggleRead'])
+            ->name('contact-messages.toggle-read');
+        Route::delete('/contact-messages/{id}', [AdminContactMessageController::class, 'destroy'])
+            ->name('contact-messages.destroy');
+
+        Route::get('/custom-cake-requests', [AdminCustomCakeRequests::class, 'index'])
+            ->name('custom-cake-requests');
+        Route::get('/custom-cake-requests/{id}', [AdminCustomCakeRequests::class, 'show'])
+            ->name('custom-cake-requests.show');
+        Route::patch('/custom-cake-requests/{id}/status', [AdminCustomCakeRequests::class, 'updateStatus'])
+            ->name('custom-cake-requests.status');
+        Route::post('/custom-cake-requests/{id}/confirm-order', [AdminCustomCakeRequests::class, 'confirmOrder'])
+            ->name('custom-cake-requests.confirm');
+    });

@@ -1,0 +1,502 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
+
+class AdminPageController extends Controller
+{
+    public function login(): View|RedirectResponse
+    {
+        if (Auth::check() && Auth::user()->role === 'admin') {
+            return redirect()->route('admin.dashboard');
+        }
+
+        return view('admin.login', ['adminTitle' => 'Admin Login']);
+    }
+
+    public function authenticate(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required'],
+        ]);
+
+        $credentials['role'] = 'admin';
+
+        if (Auth::attempt($credentials)) {
+            $request->session()->regenerate();
+
+            return redirect()->intended(route('admin.dashboard'));
+        }
+
+        return back()
+            ->with('error', 'Invalid admin email or password.')
+            ->onlyInput('email');
+    }
+
+    public function logout(Request $request): RedirectResponse
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('admin.login')
+            ->with('success', 'You have been logged out.');
+    }
+
+    public function dashboard(): View
+    {
+        $stats = [
+            'products' => 0,
+            'customers' => 0,
+            'orders' => 0,
+            'pending' => 0,
+            'categories' => 0,
+            'completed' => 0,
+            'unread_messages' => 0,
+            'custom_cake_requests' => 0,
+            'new_cake_requests' => 0,
+            'delivered_value' => 0,
+        ];
+
+        $statusCounts = [
+            'Pending' => 0,
+            'Confirmed' => 0,
+            'Preparing' => 0,
+            'Delivered' => 0,
+            'Cancelled' => 0,
+        ];
+
+        $recentOrders = collect();
+        $recentMessages = collect();
+        $recentCakeRequests = collect();
+        $dbAvailable = false;
+
+        try {
+            $stats['products'] = DB::table('products')->count();
+            $stats['customers'] = DB::table('users')
+                ->where('role', 'customer')
+                ->count();
+            $stats['orders'] = DB::table('orders')->count();
+            $stats['pending'] = DB::table('orders')
+                ->where('status', 'Pending')
+                ->count();
+            $stats['categories'] = DB::table('categories')->count();
+            $stats['completed'] = DB::table('orders')
+                ->where('status', 'Delivered')
+                ->count();
+            $stats['unread_messages'] = DB::table('contact_messages')
+                ->where('is_read', false)
+                ->count();
+
+            $stats['delivered_value'] = (float) DB::table('orders')
+                ->where('status', 'Delivered')
+                ->sum('total');
+
+            $actualStatuses = DB::table('orders')
+                ->select('status', DB::raw('COUNT(*) as total'))
+                ->groupBy('status')
+                ->get();
+
+            foreach ($actualStatuses as $item) {
+                if (array_key_exists($item->status, $statusCounts)) {
+                    $statusCounts[$item->status] = (int) $item->total;
+                }
+            }
+
+            $recentOrders = DB::table('orders')
+                ->select(
+                    'order_id',
+                    'customer_name',
+                    'phone',
+                    'total',
+                    'status',
+                    'order_date'
+                )
+                ->orderByDesc('order_date')
+                ->limit(5)
+                ->get();
+
+            $recentMessages = DB::table('contact_messages')
+                ->select(
+                    'message_id',
+                    'name',
+                    'email',
+                    'subject',
+                    'is_read',
+                    'created_at'
+                )
+                ->orderByDesc('created_at')
+                ->limit(5)
+                ->get();
+
+            // Custom cake request dashboard data
+            $stats['custom_cake_requests'] = DB::table('custom_cake_requests')->count();
+
+            $stats['new_cake_requests'] = DB::table('custom_cake_requests')
+                ->where('status', 'New')
+                ->count();
+
+            $recentCakeRequests = DB::table('custom_cake_requests')
+                ->leftJoin('orders', 'custom_cake_requests.order_id', '=', 'orders.order_id')
+                ->select(
+                    'custom_cake_requests.request_id',
+                    'custom_cake_requests.customer_name',
+                    'custom_cake_requests.phone',
+                    'custom_cake_requests.flavour',
+                    'custom_cake_requests.size',
+                    'custom_cake_requests.status',
+                    'custom_cake_requests.created_at',
+                    'orders.status as order_status'
+                )
+                ->orderByDesc('custom_cake_requests.created_at')
+                ->limit(5)
+                ->get();
+
+            $dbAvailable = true;
+        } catch (Throwable $e) {
+            // Keep the dashboard available if a database query fails.
+        }
+
+        return view('admin.dashboard', compact(
+            'stats',
+            'statusCounts',
+            'recentOrders',
+            'recentMessages',
+            'recentCakeRequests',
+            'dbAvailable'
+        ) + ['adminTitle' => 'Dashboard']);
+    }
+    public function products(Request $request): View
+    {
+        $search = trim((string) $request->query('search', ''));
+        $categoryId = $request->query('category_id');
+
+        $query = DB::table('products')
+            ->leftJoin('categories', 'products.category_id', '=', 'categories.category_id')
+            ->select('products.*', 'categories.category_name');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('products.name', 'like', "%{$search}%")
+                    ->orWhere('products.description', 'like', "%{$search}%");
+            });
+        }
+
+        if ($categoryId !== null && $categoryId !== '') {
+            $query->where('products.category_id', $categoryId);
+        }
+
+        $products = $query
+            ->orderByDesc('products.product_id')
+            ->paginate(10)
+            ->withQueryString();
+
+        $categories = DB::table('categories')
+            ->orderBy('category_name')
+            ->get();
+
+        return view('admin.products', [
+            'adminTitle' => 'Products',
+            'products' => $products,
+            'categories' => $categories,
+            'search' => $search,
+            'selectedCategory' => $categoryId,
+        ]);
+    }
+public function addProduct(): View
+    {
+        $categories = DB::table('categories')
+            ->orderBy('category_name')
+            ->get();
+
+        return view('admin.add-product', [
+            'adminTitle' => 'Add Product',
+            'categories' => $categories
+        ]);
+    }
+
+    public function storeProduct(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'category_id' => [
+                'required',
+                'exists:categories,category_id'
+            ],
+            'price' => ['required', 'numeric', 'min:0.01'],
+            'stock' => ['required', 'integer', 'min:0'],
+            'description' => ['nullable', 'string'],
+            'image' => ['nullable', 'image', 'max:2048'],
+        ]);
+
+        $imagePath = null;
+
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')
+                ->store('products', 'public');
+        }
+
+        DB::table('products')->insert([
+            'category_id' => $validated['category_id'],
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'price' => $validated['price'],
+            'stock' => $validated['stock'],
+            'image' => $imagePath,
+        ]);
+
+        return redirect()
+            ->route('admin.products')
+            ->with('success', 'Product added successfully!');
+    }
+
+    public function editProduct(int $id): View
+    {
+        $product = DB::table('products')
+            ->where('product_id', $id)
+            ->first();
+
+        if (!$product) {
+            abort(404);
+        }
+
+        $categories = DB::table('categories')
+            ->orderBy('category_name')
+            ->get();
+
+        return view('admin.edit-product', [
+            'adminTitle' => 'Edit Product',
+            'product' => $product,
+            'categories' => $categories
+        ]);
+    }
+
+    public function updateProduct(Request $request, int $id): RedirectResponse
+    {
+        $product = DB::table('products')
+            ->where('product_id', $id)
+            ->first();
+
+        if (!$product) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'category_id' => [
+                'required',
+                'exists:categories,category_id'
+            ],
+            'price' => ['required', 'numeric', 'min:0.01'],
+            'stock' => ['required', 'integer', 'min:0'],
+
+            'description' => ['nullable', 'string'],
+            'image' => ['nullable', 'image', 'max:2048'],
+        ]);
+
+        $imagePath = $product->image;
+
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')
+                ->store('products', 'public');
+
+            if ($product->image) {
+                Storage::disk('public')->delete($product->image);
+            }
+        }
+
+        DB::table('products')
+            ->where('product_id', $id)
+            ->update([
+                'category_id' => $validated['category_id'],
+                'name' => $validated['name'],
+                'description' => $validated['description'] ?? null,
+                'price' => $validated['price'],
+                'stock' => $validated['stock'],
+                'image' => $imagePath,
+            ]);
+
+        return redirect()
+            ->route('admin.products')
+            ->with('success', 'Product updated successfully!');
+    }
+
+    public function deleteProduct(int $id): RedirectResponse
+    {
+        $product = DB::table('products')
+            ->where('product_id', $id)
+            ->first();
+
+        if (!$product) {
+            abort(404);
+        }
+
+        if ($product->image) {
+            Storage::disk('public')->delete($product->image);
+        }
+
+        DB::table('products')
+            ->where('product_id', $id)
+            ->delete();
+
+        return redirect()
+            ->route('admin.products')
+            ->with('success', 'Product deleted successfully!');
+    }
+
+    public function orders(): View
+    {
+        $orders = DB::table('orders')
+            ->leftJoin(
+                'custom_cake_requests',
+                'custom_cake_requests.order_id',
+                '=',
+                'orders.order_id'
+            )
+            ->select(
+                'orders.*',
+                'custom_cake_requests.request_id as custom_cake_request_id',
+                'custom_cake_requests.advance_amount',
+                'custom_cake_requests.advance_received',
+                'custom_cake_requests.balance_received'
+            )
+            ->orderByDesc('orders.order_date')
+            ->get();
+
+        return view('admin.orders', [
+            'adminTitle' => 'Orders',
+            'orders' => $orders
+        ]);
+    }
+
+    public function orderDetails(int $id): View
+    {
+        $order = DB::table('orders')
+            ->leftJoin(
+                'custom_cake_requests',
+                'custom_cake_requests.order_id',
+                '=',
+                'orders.order_id'
+            )
+            ->select(
+                'orders.*',
+                'custom_cake_requests.request_id as custom_cake_request_id',
+                'custom_cake_requests.advance_amount',
+                'custom_cake_requests.advance_received',
+                'custom_cake_requests.balance_received'
+            )
+            ->where('orders.order_id', $id)
+            ->first();
+
+        if (!$order) {
+            abort(404);
+        }
+
+        $orderItems = DB::table('order_details as od')
+            ->leftJoin(
+                'products as p',
+                'od.product_id',
+                '=',
+                'p.product_id'
+            )
+            ->where('od.order_id', $id)
+            ->select(
+                'od.product_id',
+                'od.quantity',
+                'od.unit_price',
+                'od.subtotal',
+                'p.name as product_name'
+            )
+            ->get();
+
+        return view('admin.order-details', [
+            'adminTitle' => 'Order Details',
+            'order' => $order,
+            'orderItems' => $orderItems
+        ]);
+    }
+
+    public function updateOrderStatus(
+        Request $request,
+        int $id
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'status' => [
+                'required',
+                'in:Pending,Confirmed,Preparing,Delivered,Cancelled'
+            ],
+        ]);
+
+        $updated = DB::table('orders')
+            ->where('order_id', $id)
+            ->update([
+                'status' => $validated['status']
+            ]);
+
+        if (!$updated) {
+            $orderExists = DB::table('orders')
+                ->where('order_id', $id)
+                ->exists();
+
+            if (!$orderExists) {
+                abort(404);
+            }
+        }
+
+        return redirect()
+            ->route('admin.orders')
+            ->with('success', 'Order status updated successfully!');
+    }
+
+    public function markBalanceAsPaid(int $id): RedirectResponse
+    {
+        DB::transaction(function () use ($id) {
+            $customRequest = DB::table('custom_cake_requests')
+                ->where('order_id', $id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$customRequest) {
+                abort(404, 'Customized cake payment record not found.');
+            }
+
+            if (!$customRequest->advance_received) {
+                abort(422, 'Advance payment has not been recorded.');
+            }
+
+            if ($customRequest->balance_received) {
+                return;
+            }
+
+            DB::table('custom_cake_requests')
+                ->where('request_id', $customRequest->request_id)
+                ->update([
+                    'balance_received' => true,
+                    'updated_at' => now(),
+                ]);
+        });
+
+        return redirect()
+            ->route('admin.order-details', $id)
+            ->with(
+                'success',
+                'Remaining balance marked as received. Payment completed!'
+            );
+    }
+
+    public function customers(): View
+    {
+        return view('admin.customers', [
+            'adminTitle' => 'Customers'
+        ]);
+    }
+}
