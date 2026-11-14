@@ -24,6 +24,58 @@ class PageController extends Controller
         return require app_path('Support/catalog.php');
     }
 
+    /**
+     * Check combined minimum quantities for dates and chocolates.
+     * Minimums are calculated across all flavours in each category.
+     */
+    private function cartMinimumErrors(array $cart): array
+    {
+        if (empty($cart)) {
+            return [];
+        }
+
+        $products = DB::table('products')
+            ->whereIn('product_id', array_keys($cart))
+            ->get(['product_id', 'category_id']);
+
+        $categoryTotals = [];
+
+        foreach ($products as $product) {
+            $categoryId = (int) $product->category_id;
+
+            $categoryTotals[$categoryId] =
+                ($categoryTotals[$categoryId] ?? 0)
+                + (int) ($cart[$product->product_id] ?? 0);
+        }
+
+        $minimums = ProductOrderRule::whereIn('category_id', [11, 12])
+            ->pluck('minimum_quantity', 'category_id');
+
+        $errors = [];
+
+        $categoryNames = [
+            11 => 'Chocolate-coated dates',
+            12 => 'Chocolates',
+        ];
+
+        foreach ($categoryNames as $categoryId => $categoryName) {
+            $quantity = $categoryTotals[$categoryId] ?? 0;
+
+            // No minimum applies if the customer has not selected this category.
+            if ($quantity === 0) {
+                continue;
+            }
+
+            $minimum = (int) ($minimums[$categoryId] ?? 12);
+
+            if ($quantity < $minimum) {
+                $errors[] = "{$categoryName} require at least {$minimum} pieces in total. You currently have {$quantity}.";
+            }
+        }
+
+        return $errors;
+    }
+
     public function home(): View
     {
         return $this->page('pages.home', 'Home', [
@@ -98,14 +150,43 @@ class PageController extends Controller
 
     public function addToCart(Request $request, int $id): RedirectResponse
     {
-        $product = DB::table('products')->where('product_id', $id)->first();
+        $product = DB::table('products')
+            ->where('product_id', $id)
+            ->first();
 
         if (!$product) {
             abort(404);
         }
 
+        // Dates and chocolates can be added one flavour at a time.
+        // Other categories keep their existing minimum quantity.
+        $minimumQuantity = in_array((int) $product->category_id, [11, 12], true)
+            ? 1
+            : (ProductOrderRule::where(
+                'category_id',
+                $product->category_id
+            )->value('minimum_quantity') ?: 1);
+
+        $validated = $request->validate([
+            'quantity' => [
+                'required',
+                'integer',
+                'min:' . $minimumQuantity,
+                'max:99',
+            ],
+        ]);
+
         $cart = $request->session()->get('cart', []);
-        $cart[$id] = ($cart[$id] ?? 0) + 1;
+
+        $newQuantity = ($cart[$id] ?? 0) + $validated['quantity'];
+
+        if ($newQuantity > 99) {
+            return redirect()->route('cart')
+                ->with('error', 'Maximum quantity per flavour is 99.');
+        }
+
+        $cart[$id] = $newQuantity;
+
         $request->session()->put('cart', $cart);
 
         return redirect()->route('cart')
@@ -171,6 +252,14 @@ class PageController extends Controller
                 ->with('error', 'Your cart is empty. Please add products first.');
         }
 
+        // Check combined minimum quantities before showing checkout.
+        $minimumErrors = $this->cartMinimumErrors($cart);
+
+        if (!empty($minimumErrors)) {
+            return redirect()->route('cart')
+                ->with('error', implode(' ', $minimumErrors));
+        }
+
         return $this->page('pages.checkout', 'Checkout', [
             'products' => $products,
             'total' => $products->sum('subtotal'),
@@ -211,7 +300,16 @@ class PageController extends Controller
             }
         }
 
+        // Final protection: check combined minimums before saving the order.
+        $minimumErrors = $this->cartMinimumErrors($cart);
+
+        if (!empty($minimumErrors)) {
+            return redirect()->route('cart')
+                ->with('error', implode(' ', $minimumErrors));
+        }
+
         $total = 0;
+
         foreach ($products as $product) {
             $total += (float) $product->price * (int) $cart[$product->product_id];
         }
@@ -266,6 +364,7 @@ class PageController extends Controller
 
         if (Auth::attempt($credentials + ['role' => 'customer'])) {
             $request->session()->regenerate();
+
             return redirect()->route('home')
                 ->with('success', 'Welcome back! You are now logged in.');
         }
@@ -332,6 +431,7 @@ class PageController extends Controller
     public function account(): View
     {
         $user = Auth::user();
+
         $orderCount = DB::table('orders')
             ->where('user_id', $user->user_id)
             ->count();

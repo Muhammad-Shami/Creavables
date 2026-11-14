@@ -10,6 +10,15 @@
     $displayPrice = $selectedOption
         ? $selectedOption->price
         : $product->price;
+
+    $categoryId = (int) $product->category_id;
+
+    // Dates and chocolates use a combined minimum across flavours.
+    $isMixedFlavourCategory = in_array($categoryId, [11, 12]);
+
+    $quantityMinimum = $isMixedFlavourCategory
+        ? 1
+        : ($minimumQuantity ?: 1);
 @endphp
 
 <main class="section-pad">
@@ -75,45 +84,60 @@
 
                 @if(!empty($minimumQuantity))
                     <p class="mt-2">
-                        <strong>Minimum order:</strong>
+                        <strong>
+                            {{ $isMixedFlavourCategory
+                                ? 'Minimum order across all flavours:'
+                                : 'Minimum order:' }}
+                        </strong>
+
                         {{ $minimumQuantity }} pieces
                     </p>
                 @endif
 
-                <label class="form-label mt-3" for="quantity">
-                    Quantity
-                </label>
+                <form action="{{ route('cart.add', $product->product_id) }}" method="POST">
 
-                <div class="quantity-control">
+                    @csrf
+
+                    <label class="form-label mt-3" for="quantity">
+                        Quantity
+                    </label>
+
+                    <div class="quantity-control">
+
+                        <button
+                            type="button"
+                            data-qty="-1"
+                            aria-label="Decrease quantity"
+                        >−</button>
+
+                        <input
+                            id="quantity"
+                            name="quantity"
+                            value="{{ $quantityMinimum }}"
+                            min="{{ $quantityMinimum }}"
+                            max="99"
+                            type="number"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            data-qty="1"
+                            aria-label="Increase quantity"
+                        >+</button>
+
+                    </div>
+
                     <button
-                        type="button"
-                        data-qty="-1"
-                        aria-label="Decrease quantity"
-                    >−</button>
-
-                    <input
-                        id="quantity"
-                        value="{{ $minimumQuantity ?: 1 }}"
-                        min="{{ $minimumQuantity ?: 1 }}"
-                        type="number"
-                    >
-
-                    <button
-                        type="button"
-                        data-qty="1"
-                        aria-label="Increase quantity"
-                    >+</button>
-                </div>
-
-                <div class="d-flex flex-wrap gap-3 mt-4">
-
-                    <button
-                        class="btn btn-primary-custom"
-                        type="button"
-                        data-demo="Cart functionality will be added by Member 3."
+                        class="btn btn-primary-custom mt-4"
+                        type="submit"
                     >
                         Add to Cart
                     </button>
+
+                </form>
+
+                <div class="d-flex flex-wrap gap-3 mt-4">
 
                     @if(str_contains(strtolower($product->name), 'customized cake'))
                         <a href="{{ route('custom-cake.create') }}" class="btn btn-outline-custom">
