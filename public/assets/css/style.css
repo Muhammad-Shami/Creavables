@@ -5,7 +5,7 @@
     --brown: #5A3825;
     --pink: #E9A5A5;
     --caramel: #C58B55;
-    --blush: #FCE4E4;
+    --blush: #F8CACA;
     --white: #FFFFFF;
     --ink: #49372f;
     --muted: #88766e;
@@ -495,7 +495,10 @@ a {
 
 .page-hero {
     padding: 65px 0;
-    background: var(--blush)
+    background:
+        radial-gradient(circle at 15% 20%, rgba(255,255,255,.45), transparent 35%),
+        radial-gradient(circle at 85% 80%, rgba(233,165,165,.25), transparent 35%),
+        linear-gradient(120deg, #FCE4E4 0%, #F8CACA 55%, #E9A5A5 100%);
 }
 
 .page-hero h1 {
@@ -1004,5 +1007,525 @@ a {
 
     .hero-content h1 {
         font-size: 39px;
+    }
+}
+/* ==========================================
+   CUSTOM CAKE PAGE - PREMIUM DESIGN
+   Only Custom Cake Page
+========================================== */
+
+/* PAGE BACKGROUND */
+
+.custom-cake-page {
+    background: linear-gradient(180deg, #fff8f0 0%, #fffaf7 100%);
+    padding: 65px 0;
+}
+
+.custom-cake-container {
+    max-width: 1050px;
+    margin: auto;
+}
+
+
+/* ==========================================
+   DARK PREMIUM HERO
+========================================== */
+
+.page-hero:has(+ .custom-cake-page) {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: 48px 20px 52px;
+
+    background:
+        radial-gradient(circle at 15% 20%, rgba(255,255,255,.45), transparent 35%),
+    radial-gradient(circle at 85% 80%, rgba(233,165,165,.25), transparent 35%),
+    linear-gradient(120deg, #FCE4E4 0%, #F8CACA 55%, #E9A5A5 100%);
+}
+
+.page-hero:has(+ .custom-cake-page)::before,
+.page-hero:has(+ .custom-cake-page)::after {
+    content: "";
+    position: absolute;
+    border: 1px solid rgba(255,248,240,.13);
+    border-radius: 50%;
+    z-index: -1;
+}
+
+.page-hero:has(+ .custom-cake-page)::before {
+    width: 260px;
+    height: 260px;
+    top: -165px;
+    left: 7%;
+}
+
+.page-hero:has(+ .custom-cake-page)::after {
+    width: 320px;
+    height: 320px;
+    bottom: -235px;
+    right: 8%;
+}
+
+.page-hero:has(+ .custom-cake-page) h1 {
+    color: #5A3825;
+    font-size: clamp(36px, 5vw, 54px);
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin: 0;
+}
+
+.page-hero:has(+ .custom-cake-page) .eyebrow {
+    color: #A65D68;
+    font-size: 10px;
+    letter-spacing: 3px;
+    font-weight: 600;
+}
+
+.page-hero:has(+ .custom-cake-page) p {
+    color: #79545A;
+    max-width: 530px;
+    font-size: 13px;
+    line-height: 1.9;
+    margin: 14px auto 0;
+}
+
+
+/* ==========================================
+   INTRO SECTION
+========================================== */
+
+.custom-cake-intro {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    max-width: 960px;
+    margin: 0 auto 32px;
+}
+
+.custom-cake-icon {
+    width: 65px;
+    height: 65px;
+    min-width: 65px;
+    display: grid;
+    place-items: center;
+    border-radius: 19px;
+    background: #fce4e4;
+    color: #bd7c79;
+    font-size: 27px;
+}
+
+.custom-cake-intro .eyebrow {
+    color: #b77c68;
+    font-size: 10px;
+    letter-spacing: 2px;
+    font-weight: 700;
+}
+
+.custom-cake-intro h2 {
+    font-size: 30px;
+    color: #5a3825;
+    margin: 4px 0 8px;
+}
+
+.custom-cake-intro h2 em {
+    color: #c58b55;
+    font-style: normal;
+}
+
+.custom-cake-intro p {
+    color: #88766e;
+    font-size: 13px;
+    max-width: 600px;
+    margin: 0;
+    line-height: 1.8;
+}
+
+.custom-cake-note {
+    margin-left: auto;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 17px;
+    background: #fff;
+    border: 1px solid #ead8cc;
+    border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(90,56,37,.06);
+    color: #765044;
+    font-family: 'Playfair Display', serif;
+    font-size: 12px;
+}
+
+.custom-cake-note i {
+    color: #d68f91;
+    font-size: 19px;
+}
+
+
+/* ==========================================
+   COMPLETE FORM BOX
+========================================== */
+
+.custom-cake-form-card {
+    position: relative;
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: clamp(25px, 4vw, 45px);
+
+    background: #fff;
+    border: 1.5px solid #dfc2ae;
+    border-radius: 24px;
+
+    box-shadow:
+        0 18px 50px rgba(90,56,37,.09),
+        0 3px 12px rgba(90,56,37,.04);
+}
+
+.custom-cake-form-card::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 110px;
+    height: 4px;
+    border-radius: 0 0 8px 8px;
+    background: linear-gradient(90deg, #c58b55, #e9a5a5);
+}
+
+
+/* ==========================================
+   FORM HEADING
+========================================== */
+
+.custom-cake-form-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding-bottom: 23px;
+    border-bottom: 1px solid #eee1d8;
+}
+
+.custom-cake-form-heading .eyebrow {
+    color: #b77c68;
+    font-size: 10px;
+    letter-spacing: 2px;
+    font-weight: 700;
+}
+
+.custom-cake-form-heading h2 {
+    color: #5a3825;
+    font-size: 27px;
+    margin: 5px 0 0;
+}
+
+.custom-cake-form-heading .required-hint {
+    color: #88766e;
+    font-size: 11px;
+}
+
+
+/* ==========================================
+   FORM LABELS AND INPUTS
+========================================== */
+
+.custom-cake-form-card .form-label {
+    display: block;
+    color: #5a3825;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.custom-cake-form-card .form-label span {
+    color: #c17e7d;
+}
+
+.custom-cake-form-card .form-control,
+.custom-cake-form-card .form-select {
+    width: 100%;
+    min-height: 48px;
+    padding: 11px 14px;
+
+    border: 1px solid #eadbd2;
+    border-radius: 10px;
+
+    background-color: #fffdfb;
+    color: #49372f;
+
+    font-family: 'Poppins', sans-serif;
+    font-size: 12px;
+
+    transition: .25s ease;
+}
+
+.custom-cake-form-card .form-control::placeholder {
+    color: #b3a49b;
+}
+
+.custom-cake-form-card .form-control:focus,
+.custom-cake-form-card .form-select:focus {
+    border-color: #d99b9d;
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(233,165,165,.14);
+    outline: none;
+}
+
+.custom-cake-form-card textarea.form-control {
+    min-height: 105px;
+    resize: vertical;
+}
+
+.custom-cake-form-card input[type="file"] {
+    padding: 9px 12px;
+}
+
+.custom-cake-form-card input[type="file"]::file-selector-button {
+    border: none;
+    border-radius: 7px;
+    background: #fce4e4;
+    color: #5a3825;
+    padding: 8px 13px;
+    margin-right: 12px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.custom-cake-form-card input[type="file"]::file-selector-button:hover {
+    background: #f3d4d4;
+}
+
+
+/* ==========================================
+   FORM SECTIONS
+========================================== */
+
+.custom-cake-form-card .cake-form-section {
+    padding: 28px 0;
+    border-bottom: 1px solid #eee1d8;
+}
+
+.custom-cake-form-card .cake-section-title {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 23px;
+}
+
+.custom-cake-form-card .cake-section-icon {
+    width: 45px;
+    height: 45px;
+    min-width: 45px;
+    display: grid;
+    place-items: center;
+    border-radius: 13px;
+    background: #fce4e4;
+    color: #bd7c79;
+    font-size: 20px;
+}
+
+.custom-cake-form-card .cake-section-title h3 {
+    color: #5a3825;
+    font-size: 21px;
+    margin: 0 0 4px;
+}
+
+.custom-cake-form-card .cake-section-title p {
+    color: #88766e;
+    font-size: 11px;
+    margin: 0;
+}
+
+.custom-cake-form-card .form-help {
+    color: #98877d;
+    font-size: 10px;
+    margin-top: 7px;
+}
+
+
+/* ==========================================
+   INFORMATION BOX
+========================================== */
+
+.custom-cake-info {
+    display: flex;
+    gap: 13px;
+    align-items: flex-start;
+    padding: 17px 19px;
+    margin: 25px 0;
+
+    background: #fff8f3;
+    border: 1px solid #ead8cc;
+    border-radius: 12px;
+}
+
+.custom-cake-info i {
+    color: #c58b55;
+    font-size: 19px;
+}
+
+.custom-cake-info strong {
+    color: #5a3825;
+    font-size: 12px;
+}
+
+.custom-cake-info p {
+    color: #88766e;
+    font-size: 11px;
+    line-height: 1.7;
+    margin: 4px 0 0;
+}
+
+
+/* ==========================================
+   FORM BUTTONS
+========================================== */
+
+.custom-cake-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+.custom-cake-actions .btn {
+    min-height: 46px;
+    padding: 11px 24px;
+    font-size: 12px;
+    transition: .25s ease;
+}
+
+.custom-cake-actions .btn-primary-custom {
+    background: #5a3825;
+    border-color: #5a3825;
+    color: #fff;
+    box-shadow: 0 6px 15px rgba(90,56,37,.15);
+}
+
+.custom-cake-actions .btn-primary-custom:hover {
+    background: #754d38;
+    border-color: #754d38;
+    transform: translateY(-2px);
+}
+
+.custom-cake-actions .btn-outline-custom {
+    border: 1px solid #c58b55;
+    color: #5a3825;
+}
+
+.custom-cake-actions .btn-outline-custom:hover {
+    background: #5a3825;
+    border-color: #5a3825;
+    color: #fff;
+}
+
+
+/* ==========================================
+   FOOTER NOTE
+========================================== */
+
+.custom-cake-footer-note {
+    text-align: center;
+    color: #88766e;
+    font-family: 'Playfair Display', serif;
+    font-size: 13px;
+    margin: 25px 0 0;
+}
+
+.custom-cake-footer-note i {
+    color: #d99698;
+    margin-right: 6px;
+}
+
+
+/* ==========================================
+   VALIDATION MESSAGE
+========================================== */
+
+.custom-cake-form-card .alert {
+    border-radius: 11px;
+    font-size: 12px;
+}
+
+
+/* ==========================================
+   RESPONSIVE DESIGN
+========================================== */
+
+@media (max-width: 767px) {
+
+    .custom-cake-page {
+        padding: 42px 0;
+    }
+
+    .custom-cake-intro {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 13px;
+    }
+
+    .custom-cake-intro h2 {
+        font-size: 25px;
+    }
+
+    .custom-cake-note {
+        margin-left: 0;
+    }
+
+    .custom-cake-form-card {
+        padding: 25px 20px;
+        border-radius: 19px;
+    }
+
+    .custom-cake-form-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .custom-cake-form-heading h2 {
+        font-size: 23px;
+    }
+
+    .custom-cake-form-card .cake-form-section {
+        padding: 24px 0;
+    }
+
+    .custom-cake-actions {
+        flex-direction: column;
+    }
+
+    .custom-cake-actions .btn {
+        width: 100%;
+    }
+
+    .page-hero:has(+ .custom-cake-page) {
+        padding: 40px 18px 43px;
+    }
+
+    .page-hero:has(+ .custom-cake-page) h1 {
+        font-size: 34px;
+    }
+
+    .page-hero:has(+ .custom-cake-page) p {
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 420px) {
+
+    .custom-cake-form-card {
+        padding: 21px 15px;
+    }
+
+    .custom-cake-intro h2 {
+        font-size: 23px;
+    }
+
+    .custom-cake-form-card .cake-section-title h3 {
+        font-size: 18px;
     }
 }

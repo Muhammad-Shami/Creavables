@@ -54,7 +54,14 @@
                     <a class="nav-icon" href="{{ route('login') }}" aria-label="Account" title="Sign In"><i class="bi bi-person"></i></a>
                 @endauth
 
-                <a class="nav-icon cart-nav" href="{{ route('cart') }}" aria-label="Shopping cart"><i class="bi bi-bag"></i><span class="cart-count">0</span></a>
+                @php
+                    $cartCount = array_sum((array) session('cart', []));
+                @endphp
+
+                <a class="nav-icon cart-nav" href="{{ route('cart') }}" aria-label="Shopping cart">
+                    <i class="bi bi-bag"></i>
+                    <span class="cart-count">{{ $cartCount }}</span>
+                </a>
                 <a class="btn btn-primary-custom btn-sm" href="{{ route('shop') }}">Order Now</a>
             </div>
         </div>
