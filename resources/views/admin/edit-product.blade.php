@@ -53,6 +53,12 @@
         </div>
 
         <div class="col-md-6">
+    <label class="form-label">Available Stock Quantity</label>
+    <input type="number" name="stock" class="form-control"
+           value="{{ old('stock', $product->stock ?? 0) }}" min="0" step="1" required>
+    <small class="text-muted">Update the number of units currently available.</small>
+</div>
+<div class="col-md-6">
             <label class="form-label">Product Image</label>
             <input type="file" name="image" class="form-control"
                    accept="image/*">

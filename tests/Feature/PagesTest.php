@@ -14,6 +14,7 @@ class PagesTest extends TestCase
             '/',
             '/about',
             '/shop',
+            '/customize-cake',
             '/product-details',
             '/cart',
             '/login',
@@ -45,6 +46,7 @@ class PagesTest extends TestCase
             '/admin/edit-product',
             '/admin/orders',
             '/admin/customers',
+            '/admin/custom-cake-requests',
         ];
 
         foreach ($adminRoutes as $uri) {

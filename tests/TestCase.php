@@ -20,6 +20,7 @@ abstract class TestCase extends BaseTestCase
         }
 
         try {
+            DB::table('custom_cake_requests')->delete();
             DB::table('Order Details')->delete();
             DB::table('Cart')->delete();
             DB::table('Orders')->delete();

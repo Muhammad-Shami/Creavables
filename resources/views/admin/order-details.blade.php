@@ -1,5 +1,4 @@
-
-@extends('layouts.admin')
+﻿@extends('layouts.admin')
 
 @section('content')
 <div class="admin-heading">
@@ -49,6 +48,74 @@
         </div>
     </div>
 </div>
+
+{{-- Payment Details for Customized Cake Orders --}}
+@if ($order->custom_cake_request_id)
+    <div class="admin-panel mb-4">
+        <h5 class="mb-3">Payment Details</h5>
+
+        @php
+            $advance = (float) ($order->advance_amount ?? 0);
+            $balance = max(0, (float) $order->total - $advance);
+            $isPaid = (bool) $order->balance_received;
+        @endphp
+
+        @if (session('success'))
+            <div class="alert alert-success">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <strong>Total Amount:</strong>
+                <p>Rs. {{ number_format($order->total, 2) }}</p>
+            </div>
+
+            <div class="col-md-4">
+                <strong>Advance Received:</strong>
+                <p>Rs. {{ number_format($advance, 2) }}</p>
+            </div>
+
+            <div class="col-md-4">
+                <strong>Balance Due:</strong>
+                <p>
+                    Rs. {{ number_format($isPaid ? 0 : $balance, 2) }}
+                </p>
+            </div>
+
+            <div class="col-12">
+                <strong>Payment Status:</strong>
+
+                @if ($isPaid)
+                    <span class="status-pill">Completed</span>
+                @else
+                    <span class="status-pill">Pending</span>
+                @endif
+            </div>
+
+            @if (!$isPaid && $balance > 0)
+                <div class="col-12">
+                    <form
+                        action="{{ route('admin.mark-balance-paid', $order->order_id) }}"
+                        method="POST"
+                        onsubmit="return confirm('Have you actually received the remaining Rs. {{ number_format($balance, 2) }}? Mark payment as completed?');"
+                    >
+                        @csrf
+
+                        <button type="submit" class="btn btn-primary-custom">
+                            Mark Balance as Paid
+                        </button>
+                    </form>
+
+                    <small class="text-muted d-block mt-2">
+                        Only click after receiving the remaining payment.
+                    </small>
+                </div>
+            @endif
+        </div>
+    </div>
+@endif
 
 {{-- Update Order Status --}}
 <div class="admin-panel mb-4">

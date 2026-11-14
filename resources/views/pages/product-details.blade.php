@@ -115,6 +115,12 @@
                         Add to Cart
                     </button>
 
+                    @if(str_contains(strtolower($product->name), 'customized cake'))
+                        <a href="{{ route('custom-cake.create') }}" class="btn btn-outline-custom">
+                            Request a Custom Cake
+                        </a>
+                    @endif
+
                     <a href="{{ route('cart') }}" class="btn btn-outline-custom">
                         View Cart
                     </a>

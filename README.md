@@ -93,3 +93,23 @@ No additional business tables or columns were introduced. The migration schema f
 
 ## Team Git workflow
 Commit the converted project to the team's `Creavables` repository, then create separate feature branches per team member. Keep `.env` out of Git; share `.env.example` and let each developer create their own `.env`.
+
+## Customized Cake Requests
+
+The customized-cake flow is separate from the normal cart and checkout:
+
+1. A customer submits the customization form and may upload a reference image.
+2. The request appears in **Admin Panel → Custom Cake Requests**.
+3. The bakery contacts the customer manually to agree on the design, final price and advance payment.
+4. The admin updates the request status. Only after the advance has actually been received does the admin use **Confirm & Create Order**.
+5. The feature creates one order in the existing `Orders` and `Order Details` tables. It does not create a second checkout system or use an online payment gateway.
+
+After updating the project, run these commands from the Laravel project folder:
+
+```powershell
+php artisan migrate
+php artisan storage:link
+php artisan test
+```
+
+The `storage:link` command makes uploaded cake reference images viewable from the website. If the link already exists, Laravel may report that it already exists; that is okay.

@@ -4,6 +4,11 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\Auth\CustomerAuthController;
 use App\Http\Controllers\Admin\AdminPageController as Admin;
+use App\Http\Controllers\Admin\AdminCategoryController;
+use App\Http\Controllers\Admin\AdminContactMessageController;
+use App\Http\Controllers\Admin\AdminCustomerController;
+use App\Http\Controllers\Admin\CustomCakeRequestController as AdminCustomCakeRequests;
+use App\Http\Controllers\CustomCakeController;
 
 /*
 |--------------------------------------------------------------------------
@@ -14,6 +19,11 @@ use App\Http\Controllers\Admin\AdminPageController as Admin;
 Route::get('/', [PageController::class, 'home'])->name('home');
 Route::get('/about', [PageController::class, 'about'])->name('about');
 Route::get('/shop', [PageController::class, 'shop'])->name('shop');
+
+// Customized cake enquiries are separate from normal cart checkout.
+Route::get('/customize-cake', [CustomCakeController::class, 'create'])->name('custom-cake.create');
+Route::post('/customize-cake', [CustomCakeController::class, 'store'])->name('custom-cake.store');
+Route::get('/customize-cake/request/{token}', [CustomCakeController::class, 'track'])->name('custom-cake.track');
 
 // Optional ID allows the product card to open the selected product.
 // Without an ID, the controller redirects the visitor back to the shop.
@@ -162,6 +172,39 @@ Route::prefix('admin')
         Route::put('/orders/{id}/status', [Admin::class, 'updateOrderStatus'])
             ->name('update-order-status');
 
-        Route::get('/customers', [Admin::class, 'customers'])
+        Route::post('/orders/{id}/mark-balance-paid', [Admin::class, 'markBalanceAsPaid'])
+            ->name('mark-balance-paid');
+
+        Route::get('/customers', [AdminCustomerController::class, 'index'])
             ->name('customers');
+
+        Route::get('/customers/{id}', [AdminCustomerController::class, 'show'])
+            ->name('customers.show');
+
+        Route::get('/categories', [AdminCategoryController::class, 'index'])
+            ->name('categories.index');
+        Route::post('/categories', [AdminCategoryController::class, 'store'])
+            ->name('categories.store');
+        Route::put('/categories/{id}', [AdminCategoryController::class, 'update'])
+            ->name('categories.update');
+        Route::delete('/categories/{id}', [AdminCategoryController::class, 'destroy'])
+            ->name('categories.destroy');
+
+        Route::get('/contact-messages', [AdminContactMessageController::class, 'index'])
+            ->name('contact-messages.index');
+        Route::get('/contact-messages/{id}', [AdminContactMessageController::class, 'show'])
+            ->name('contact-messages.show');
+        Route::post('/contact-messages/{id}/toggle-read', [AdminContactMessageController::class, 'toggleRead'])
+            ->name('contact-messages.toggle-read');
+        Route::delete('/contact-messages/{id}', [AdminContactMessageController::class, 'destroy'])
+            ->name('contact-messages.destroy');
+
+        Route::get('/custom-cake-requests', [AdminCustomCakeRequests::class, 'index'])
+            ->name('custom-cake-requests');
+        Route::get('/custom-cake-requests/{id}', [AdminCustomCakeRequests::class, 'show'])
+            ->name('custom-cake-requests.show');
+        Route::patch('/custom-cake-requests/{id}/status', [AdminCustomCakeRequests::class, 'updateStatus'])
+            ->name('custom-cake-requests.status');
+        Route::post('/custom-cake-requests/{id}/confirm-order', [AdminCustomCakeRequests::class, 'confirmOrder'])
+            ->name('custom-cake-requests.confirm');
     });

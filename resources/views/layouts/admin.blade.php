@@ -20,7 +20,10 @@
             <a class="{{ request()->routeIs('admin.products') ? 'active' : '' }}" href="{{ route('admin.products') }}"><i class="bi bi-cake2"></i> Products</a>
             <a class="{{ request()->routeIs('admin.add-product', 'admin.edit-product') ? 'active' : '' }}" href="{{ route('admin.add-product') }}"><i class="bi bi-plus-circle"></i> Add Product</a>
             <a class="{{ request()->routeIs('admin.orders') ? 'active' : '' }}" href="{{ route('admin.orders') }}"><i class="bi bi-receipt"></i> Orders</a>
+            <a class="{{ request()->routeIs('admin.custom-cake-requests*') ? 'active' : '' }}" href="{{ route('admin.custom-cake-requests') }}"><i class="bi bi-cake2"></i> Custom Cake Requests</a>
             <a class="{{ request()->routeIs('admin.customers') ? 'active' : '' }}" href="{{ route('admin.customers') }}"><i class="bi bi-people"></i> Customers</a>
+            <a class="{{ request()->routeIs('admin.categories.*') ? 'active' : '' }}" href="{{ route('admin.categories.index') }}"><i class="bi bi-tags"></i> Categories</a>
+            <a class="{{ request()->routeIs('admin.contact-messages.*') ? 'active' : '' }}" href="{{ route('admin.contact-messages.index') }}"><i class="bi bi-envelope"></i> Contact Messages</a>
             <a href="{{ route('contact') }}"><i class="bi bi-chat-dots"></i> Contact Page</a>
         </nav>
     </div>
