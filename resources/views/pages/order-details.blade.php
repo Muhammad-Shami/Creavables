@@ -30,6 +30,11 @@
         </div>
 
         <div class="form-panel mb-4">
+            <h2>Order Tracking</h2>
+            @include('components.order-tracking')
+        </div>
+
+        <div class="form-panel mb-4">
             <h2>Ordered Products</h2>
 
             <div class="table-responsive">
@@ -61,6 +66,7 @@
                                         </strong>
                                         @if($item->option_name)<small class="text-muted">{{ $item->option_name }}</small>@endif
                                     </div>
+                                    @if($item->custom_details)<small class="d-block text-muted mt-1">{{ $item->custom_details }}</small>@endif
                                 </td>
 
                                 <td>

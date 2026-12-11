@@ -139,11 +139,9 @@
                 <label class="form-label">Order Status</label>
 
                 <select name="status" class="form-select" required>
-                    <option value="Pending" {{ $order->status == 'Pending' ? 'selected' : '' }}>Pending</option>
-                    <option value="Confirmed" {{ $order->status == 'Confirmed' ? 'selected' : '' }}>Confirmed</option>
-                    <option value="Preparing" {{ $order->status == 'Preparing' ? 'selected' : '' }}>Preparing</option>
-                    <option value="Delivered" {{ $order->status == 'Delivered' ? 'selected' : '' }}>Delivered</option>
-                    <option value="Cancelled" {{ $order->status == 'Cancelled' ? 'selected' : '' }}>Cancelled</option>
+                    @foreach(\App\Models\Order::STATUSES as $status)
+                        <option value="{{ $status }}" @selected($order->status === $status)>{{ $status }}</option>
+                    @endforeach
                 </select>
             </div>
 
@@ -154,6 +152,27 @@
             </div>
         </div>
     </form>
+
+    <p class="small text-muted mt-3 mb-2">
+        <i class="bi bi-whatsapp"></i>
+        @if(!$order->whatsapp_opt_in)
+            The customer did not opt in to WhatsApp updates.
+        @elseif($whatsAppConfigured)
+            The customer will receive a WhatsApp message when the status changes.
+        @else
+            The customer opted in to WhatsApp updates, but WhatsApp is not configured yet (see WHATSAPP_* settings in .env).
+        @endif
+    </p>
+
+    <h6 class="mt-3">Status History</h6>
+    @include('components.order-tracking')
+    @if($statusUpdates->isNotEmpty())
+        <ul class="small text-muted mt-3 mb-0">
+            @foreach($statusUpdates as $update)
+                <li>{{ $update->status }} — {{ $update->created_at->format('d M Y, h:i A') }}</li>
+            @endforeach
+        </ul>
+    @endif
 </div>
 
 {{-- Ordered Products --}}
@@ -174,7 +193,7 @@
             <tbody>
                 @forelse ($orderItems as $item)
                     <tr>
-                        <td>{{ $item->product_name ?? 'Product unavailable' }} @if($item->option_name)<small class="text-muted">{{ $item->option_name }}</small>@endif</td>
+                        <td>{{ $item->product_name ?? 'Product unavailable' }} @if($item->option_name)<small class="text-muted">{{ $item->option_name }}</small>@endif @if($item->custom_details)<small class="d-block text-muted">{{ $item->custom_details }}</small>@endif</td>
                         <td>{{ $item->quantity }}</td>
                         <td>Rs. {{ number_format($item->unit_price, 2) }}</td>
                         <td>Rs. {{ number_format($item->subtotal, 2) }}</td>

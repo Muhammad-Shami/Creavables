@@ -17,6 +17,8 @@ class OrderDetail extends Model
         'quantity',
         'unit_price',
         'subtotal',
+        'option_name',
+        'custom_details',
     ];
 
     public function order(): BelongsTo

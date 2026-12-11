@@ -47,6 +47,17 @@
             </div>
         </div>
 
+        @if($dietaryTags->isNotEmpty())
+            <div class="dietary-filter mb-4" id="dietaryFilter">
+                <span class="dietary-filter-label"><i class="bi bi-shield-check me-1"></i>Dietary:</span>
+                @foreach($dietaryTags as $tag)
+                    <input type="checkbox" class="btn-check" id="diet-{{ $tag->slug }}" value="{{ $tag->slug }}" autocomplete="off">
+                    <label class="dietary-chip" for="diet-{{ $tag->slug }}">{{ $tag->tag_name }}</label>
+                @endforeach
+                <small class="text-muted d-block mt-1">Tags are added only after our team verifies the recipe. Please read the allergy notes on each product.</small>
+            </div>
+        @endif
+
         <div class="row g-4" id="productGrid">
             @forelse($products as $product)
                 @include('components.shop-product-card', ['product' => $product])

@@ -90,6 +90,7 @@
 
                                                 <strong>{{ $product->name }}</strong>
                                                 @if($product->option_name)<small class="text-muted">{{ $product->option_name }}</small>@endif
+                                                @if($product->custom_details)<small class="text-muted d-block" style="max-width: 260px;">{{ $product->custom_details }}</small>@endif
                                                 @if($product->option_error)<small class="text-danger">This size is no longer available.</small>@endif
                                                 @if(($product->availability_status ?? 'available') === 'coming_soon')<small class="text-danger">Coming Soon — remove this item to continue.</small>@elseif((int) $product->stock < (int) $product->quantity)<small class="text-danger">Only {{ $product->stock }} available — lower the quantity to continue.</small>@endif
 
@@ -180,6 +181,33 @@
                     <a href="{{ route('shop') }}" class="btn btn-outline-secondary mt-3">
                         Continue Shopping
                     </a>
+
+                    @if($suggestions->isNotEmpty())
+                        <section class="pairs-well mt-5">
+                            <span class="eyebrow">MAKE IT EXTRA SPECIAL</span>
+                            <h2 class="h4">Pairs Well With</h2>
+                            <div class="row g-3 mt-1">
+                                @foreach($suggestions as $suggestion)
+                                    <div class="col-6 col-md-3">
+                                        <div class="pairs-well-card h-100">
+                                            <a href="{{ route('product-details', $suggestion->product_id) }}">
+                                                <img src="{{ $suggestion->image ? (str_starts_with($suggestion->image, 'http') ? $suggestion->image : \Illuminate\Support\Facades\Storage::disk('public')->url($suggestion->image)) : 'https://placehold.co/300x220?text=Craveable' }}" alt="{{ $suggestion->name }}" loading="lazy">
+                                            </a>
+                                            <div class="p-2">
+                                                <strong class="d-block small">{{ $suggestion->name }}</strong>
+                                                <small class="text-muted">Rs. {{ number_format((float) $suggestion->price) }}{{ $suggestion->add_quantity > 1 ? ' each · set of '.$suggestion->add_quantity : '' }}</small>
+                                                <form action="{{ route('cart.add', $suggestion->product_id) }}" method="POST" class="mt-2">
+                                                    @csrf
+                                                    <input type="hidden" name="quantity" value="{{ $suggestion->add_quantity }}">
+                                                    <button type="submit" class="btn btn-outline-custom btn-sm w-100"><i class="bi bi-plus-lg"></i> Add</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </section>
+                    @endif
 
                 </div>
 

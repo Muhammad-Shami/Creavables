@@ -88,6 +88,8 @@
                       rows="4">{{ old('description', $product->description) }}</textarea>
         </div>
 
+        @include('admin.partials.product-extra-fields')
+
         <div class="col-12">
             <button type="submit" class="btn btn-primary-custom">
                 Update Product

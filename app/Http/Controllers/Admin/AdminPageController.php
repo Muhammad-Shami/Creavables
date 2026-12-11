@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use App\Models\DietaryTag;
+use App\Models\Order;
+use App\Models\OrderStatusUpdate;
+use App\Models\Product;
+use App\Services\WhatsAppService;
 use Throwable;
 
 class AdminPageController extends Controller
@@ -77,13 +82,7 @@ class AdminPageController extends Controller
             'delivered_value' => 0,
         ];
 
-        $statusCounts = [
-            'Pending' => 0,
-            'Confirmed' => 0,
-            'Preparing' => 0,
-            'Delivered' => 0,
-            'Cancelled' => 0,
-        ];
+        $statusCounts = array_fill_keys(Order::STATUSES, 0);
 
         $recentOrders = collect();
         $recentMessages = collect();
@@ -230,7 +229,8 @@ public function addProduct(): View
 
         return view('admin.add-product', [
             'adminTitle' => 'Add Product',
-            'categories' => $categories
+            'categories' => $categories,
+            'dietaryTags' => DietaryTag::orderBy('tag_name')->get(),
         ]);
     }
 
@@ -247,6 +247,10 @@ public function addProduct(): View
             'availability_status' => ['required', 'in:available,coming_soon'],
             'description' => ['nullable', 'string'],
             'image' => ['nullable', 'image', 'max:2048'],
+            'allergen_info' => ['nullable', 'string', 'max:1000'],
+            'pairs_well' => ['nullable', 'boolean'],
+            'dietary_tags' => ['nullable', 'array'],
+            'dietary_tags.*' => ['integer', 'exists:dietary_tags,tag_id'],
         ]);
 
         $imagePath = null;
@@ -256,7 +260,7 @@ public function addProduct(): View
                 ->store('products', 'public');
         }
 
-        DB::table('products')->insert([
+        $productId = DB::table('products')->insertGetId([
             'category_id' => $validated['category_id'],
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
@@ -264,7 +268,11 @@ public function addProduct(): View
             'stock' => $validated['stock'],
             'availability_status' => $validated['availability_status'],
             'image' => $imagePath,
-        ]);
+            'allergen_info' => $validated['allergen_info'] ?? null,
+            'pairs_well' => (bool) ($validated['pairs_well'] ?? false),
+        ], 'product_id');
+
+        Product::find($productId)->dietaryTags()->sync($validated['dietary_tags'] ?? []);
 
         return redirect()
             ->route('admin.products')
@@ -288,7 +296,9 @@ public function addProduct(): View
         return view('admin.edit-product', [
             'adminTitle' => 'Edit Product',
             'product' => $product,
-            'categories' => $categories
+            'categories' => $categories,
+            'dietaryTags' => DietaryTag::orderBy('tag_name')->get(),
+            'selectedTagIds' => DB::table('dietary_tag_product')->where('product_id', $id)->pluck('tag_id')->all(),
         ]);
     }
 
@@ -314,6 +324,10 @@ public function addProduct(): View
 
             'description' => ['nullable', 'string'],
             'image' => ['nullable', 'image', 'max:2048'],
+            'allergen_info' => ['nullable', 'string', 'max:1000'],
+            'pairs_well' => ['nullable', 'boolean'],
+            'dietary_tags' => ['nullable', 'array'],
+            'dietary_tags.*' => ['integer', 'exists:dietary_tags,tag_id'],
         ]);
 
         $imagePath = $product->image;
@@ -333,7 +347,11 @@ public function addProduct(): View
                 'stock' => $validated['stock'],
                 'availability_status' => $validated['availability_status'],
                 'image' => $imagePath,
+                'allergen_info' => $validated['allergen_info'] ?? null,
+                'pairs_well' => (bool) ($validated['pairs_well'] ?? false),
             ]);
+
+        Product::find($id)->dietaryTags()->sync($validated['dietary_tags'] ?? []);
 
         if ($request->hasFile('image') && $product->image) {
             Storage::disk('public')->delete($product->image);
@@ -432,6 +450,7 @@ public function addProduct(): View
                 'od.product_id',
                 'od.quantity',
                 'od.option_name',
+                'od.custom_details',
                 'od.unit_price',
                 'od.subtotal',
                 'p.name as product_name'
@@ -441,26 +460,33 @@ public function addProduct(): View
         return view('admin.order-details', [
             'adminTitle' => 'Order Details',
             'order' => $order,
-            'orderItems' => $orderItems
+            'orderItems' => $orderItems,
+            'statusUpdates' => OrderStatusUpdate::where('order_id', $id)->orderBy('update_id')->get(),
+            'whatsAppConfigured' => app(WhatsAppService::class)->isConfigured(),
         ]);
     }
 
     public function updateOrderStatus(
         Request $request,
-        int $id
+        int $id,
+        WhatsAppService $whatsApp
     ): RedirectResponse {
         $validated = $request->validate([
             'status' => [
                 'required',
-                'in:Pending,Confirmed,Preparing,Delivered,Cancelled'
+                'in:' . implode(',', Order::STATUSES)
             ],
         ]);
 
         try {
-            DB::transaction(function () use ($id, $validated) {
+            $statusChanged = DB::transaction(function () use ($id, $validated) {
                 $order = DB::table('orders')->where('order_id', $id)->lockForUpdate()->first();
                 if (!$order) {
                     abort(404);
+                }
+
+                if ($order->status === $validated['status']) {
+                    return false;
                 }
 
                 if ($order->status === 'Cancelled' && $validated['status'] !== 'Cancelled') {
@@ -472,8 +498,10 @@ public function addProduct(): View
                 }
 
                 if ($order->status !== 'Cancelled' && $validated['status'] === 'Cancelled' && $order->stock_deducted) {
+                    // Designed cakes (custom_details) never used stock, so they are not returned.
                     $quantities = DB::table('order_details')
                         ->where('order_id', $id)
+                        ->whereNull('custom_details')
                         ->select('product_id', DB::raw('SUM(quantity) as quantity'))
                         ->groupBy('product_id')
                         ->get();
@@ -486,13 +514,20 @@ public function addProduct(): View
                         'status' => 'Cancelled',
                         'stock_deducted' => false,
                     ]);
-                    return;
+                    OrderStatusUpdate::record($id, 'Cancelled');
+                    return true;
                 }
 
                 DB::table('orders')->where('order_id', $id)->update(['status' => $validated['status']]);
+                OrderStatusUpdate::record($id, $validated['status']);
+                return true;
             });
         } catch (\DomainException $exception) {
             return back()->with('error', $exception->getMessage());
+        }
+
+        if ($statusChanged) {
+            $whatsApp->sendStatusUpdate(DB::table('orders')->where('order_id', $id)->first(), $validated['status']);
         }
 
         return redirect()

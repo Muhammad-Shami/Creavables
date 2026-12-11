@@ -75,6 +75,8 @@
                       rows="4">{{ old('description') }}</textarea>
         </div>
 
+        @include('admin.partials.product-extra-fields', ['product' => null])
+
         <div class="col-12">
             <button type="submit" class="btn btn-primary-custom">
                 Save Product

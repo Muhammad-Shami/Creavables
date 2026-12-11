@@ -26,6 +26,14 @@
                 </div>
 
                 <section class="summary-card mb-4">
+                    <h3>Order tracking</h3>
+                    @include('components.order-tracking')
+                    @if($order->whatsapp_opt_in ?? false)
+                        <p class="small text-muted mt-2 mb-0"><i class="bi bi-whatsapp text-success me-1"></i>We will send updates about this order on WhatsApp.</p>
+                    @endif
+                </section>
+
+                <section class="summary-card mb-4">
                     <h3>Items in your order</h3>
                     <div class="table-responsive">
                         <table class="table align-middle mb-0">
@@ -33,7 +41,7 @@
                             <tbody>
                                 @forelse($orderItems as $item)
                                     <tr>
-                                        <td>{{ $item->product_name ?? 'Dessert' }} @if($item->option_name)<small class="text-muted">{{ $item->option_name }}</small>@endif</td>
+                                        <td>{{ $item->product_name ?? 'Dessert' }} @if($item->option_name)<small class="text-muted">{{ $item->option_name }}</small>@endif @if($item->custom_details)<small class="d-block text-muted">{{ $item->custom_details }}</small>@endif</td>
                                         <td>Rs. {{ number_format((float) $item->unit_price, 2) }}</td>
                                         <td>{{ $item->quantity }}</td>
                                         <td class="text-end">Rs. {{ number_format((float) $item->subtotal, 2) }}</td>

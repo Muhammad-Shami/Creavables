@@ -7,6 +7,11 @@ use App\Models\Category;
 use App\Models\ProductOrderRule;
 use App\Models\ContactMessage;
 use App\Models\CustomerReview;
+use App\Models\DietaryTag;
+use App\Models\Order;
+use App\Models\OrderStatusUpdate;
+use App\Models\ProductReview;
+use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -69,13 +74,20 @@ class PageController extends Controller
         return $errors;
     }
 
+    /**
+     * Cart keys look like "5" (product), "5:12" (product + size option)
+     * or "7:cake-ab12cd34" (a cake made with the Live Cake Designer).
+     */
     private function cartKeyParts(string $key): array
     {
         $parts = explode(':', $key, 2);
+        $designKey = isset($parts[1]) && str_starts_with($parts[1], 'cake-') ? $parts[1] : null;
+
         return [
             'key' => $key,
             'product_id' => (int) $parts[0],
-            'option_id' => isset($parts[1]) ? (int) $parts[1] : null,
+            'option_id' => isset($parts[1]) && !$designKey ? (int) $parts[1] : null,
+            'design_key' => $designKey,
         ];
     }
 
@@ -98,6 +110,27 @@ class PageController extends Controller
 
             $line = clone $product;
             $line->line_key = $part['key'];
+            $line->design_key = $part['design_key'];
+            $line->custom_details = null;
+
+            // Designed cakes are made to order, so their price comes from the saved design
+            // and normal stock limits do not apply.
+            if ($part['design_key']) {
+                $design = session('cake_designs.' . $part['design_key']);
+                if (!$design) {
+                    return null;
+                }
+                $line->option_id = null;
+                $line->option_error = false;
+                $line->option_name = 'Live Cake Design';
+                $line->custom_details = $design['summary'];
+                $line->price = $design['price'];
+                $line->stock = 99;
+                $line->quantity = (int) $cart[$part['key']];
+                $line->subtotal = (float) $line->price * $line->quantity;
+                return $line;
+            }
+
             $line->option_id = $part['option_id'];
             $option = $part['option_id'] ? $options->get($part['option_id']) : null;
             $line->option_error = $part['option_id'] && (!$option || (int) $option->product_id !== (int) $product->product_id || !$option->is_available);
@@ -157,7 +190,7 @@ class PageController extends Controller
 
     public function shop(): View
     {
-        $products = Product::with('category')
+        $products = Product::with('category', 'dietaryTags')
             ->whereDoesntHave('category', fn ($query) => $query->whereRaw('LOWER(category_name) = ?', ['ice cream']))
             ->whereRaw('LOWER(name) NOT LIKE ?', ['%ice cream%'])
             ->orderByDesc('created_at')
@@ -169,7 +202,8 @@ class PageController extends Controller
 
         return $this->page('pages.shop', 'Shop', [
             'products' => $products,
-            'categories' => $categories
+            'categories' => $categories,
+            'dietaryTags' => DietaryTag::orderBy('tag_name')->get(),
         ]);
     }
 
@@ -181,6 +215,7 @@ class PageController extends Controller
 
         $product = Product::with([
             'category',
+            'dietaryTags',
             'options' => function ($query) {
                 $query->where('is_available', true);
             }
@@ -198,10 +233,79 @@ class PageController extends Controller
             $product->category_id
         )->value('minimum_quantity');
 
+        $reviews = ProductReview::with('user')
+            ->where('product_id', $id)
+            ->latest()
+            ->get();
+
+        // Only customers with a delivered order of this product may review it, once.
+        $hasReviewed = Auth::check() && $reviews->contains('user_id', Auth::id());
+        $canReview = Auth::check()
+            && Auth::user()->isCustomer()
+            && !$hasReviewed
+            && $this->hasPurchasedProduct(Auth::id(), $id);
+
         return $this->page('pages.product-details', 'Product Details', [
             'product' => $product,
-            'minimumQuantity' => $minimumQuantity
+            'minimumQuantity' => $minimumQuantity,
+            'reviews' => $reviews,
+            'averageRating' => round((float) $reviews->avg('rating'), 1),
+            'canReview' => $canReview,
+            'hasReviewed' => $hasReviewed,
         ]);
+    }
+
+    private function hasPurchasedProduct(int $userId, int $productId): bool
+    {
+        return DB::table('orders')
+            ->join('order_details', 'orders.order_id', '=', 'order_details.order_id')
+            ->where('orders.user_id', $userId)
+            ->where('orders.status', 'Delivered')
+            ->where('order_details.product_id', $productId)
+            ->exists();
+    }
+
+    public function storeProductReview(Request $request, int $id): RedirectResponse
+    {
+        $product = Product::findOrFail($id);
+
+        if (!$this->hasPurchasedProduct(Auth::id(), $product->product_id)) {
+            return redirect()->route('product-details', $id)
+                ->with('error', 'You can review this product after your order of it has been delivered.');
+        }
+
+        if (ProductReview::where('product_id', $id)->where('user_id', Auth::id())->exists()) {
+            return redirect()->route('product-details', $id)
+                ->with('error', 'You have already reviewed this product.');
+        }
+
+        $validated = $request->validate([
+            'rating' => 'required|integer|between:1,5',
+            'review' => 'required|string|min:10|max:1000',
+            'photos' => 'nullable|array|max:3',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], [
+            'photos.max' => 'You can upload up to 3 photos.',
+            'photos.*.image' => 'Each photo must be an image.',
+            'photos.*.mimes' => 'Photos must be JPG, PNG or WEBP files.',
+            'photos.*.max' => 'Each photo must be 2 MB or smaller.',
+        ]);
+
+        $photos = [];
+        foreach ($request->file('photos', []) as $photo) {
+            $photos[] = $photo->store('product-reviews', 'public');
+        }
+
+        ProductReview::create([
+            'product_id' => $id,
+            'user_id' => Auth::id(),
+            'rating' => $validated['rating'],
+            'review' => $validated['review'],
+            'photos' => $photos ?: null,
+        ]);
+
+        return redirect()->route('product-details', $id)
+            ->with('success', 'Thank you! Your review has been published.');
     }
 
     public function cart(Request $request): View
@@ -216,7 +320,40 @@ class PageController extends Controller
         return $this->page('pages.cart', 'Shopping Cart', [
             'products' => $products,
             'total' => $products->sum('subtotal'),
+            'suggestions' => $this->pairsWellWith($products),
         ]);
+    }
+
+    /**
+     * "Pairs Well With" suggestions: products the admin marked as add-ons
+     * (candles, chocolates, greeting cards...) that are in stock and not already in the cart.
+     */
+    private function pairsWellWith(\Illuminate\Support\Collection $cartLines): \Illuminate\Support\Collection
+    {
+        if ($cartLines->isEmpty()) {
+            return collect();
+        }
+
+        $suggestions = DB::table('products')
+            ->where('pairs_well', true)
+            ->where('availability_status', 'available')
+            ->where('stock', '>', 0)
+            ->whereNotIn('product_id', $cartLines->pluck('product_id')->all())
+            ->whereRaw('LOWER(name) NOT LIKE ?', ['%ice cream%'])
+            ->whereNotIn('category_id', DB::table('categories')->whereRaw('LOWER(category_name) = ?', ['ice cream'])->select('category_id'))
+            // Products with size options need a choice on their own page.
+            ->whereNotIn('product_id', DB::table('product_options')->where('is_available', true)->select('product_id'))
+            ->inRandomOrder()
+            ->limit(4)
+            ->get();
+
+        // Add the category minimum (e.g. chocolates sold in sets) so checkout is not blocked.
+        $minimums = ProductOrderRule::pluck('minimum_quantity', 'category_id');
+        foreach ($suggestions as $suggestion) {
+            $suggestion->add_quantity = max(1, min((int) ($minimums[$suggestion->category_id] ?? 1), (int) $suggestion->stock));
+        }
+
+        return $suggestions;
     }
 
     public function addToCart(Request $request, int $id): RedirectResponse
@@ -282,7 +419,8 @@ class PageController extends Controller
 
         $newTotal = $newQuantity;
         foreach ($cart as $existingKey => $quantity) {
-            if ((string) $existingKey !== $key && $this->cartKeyParts((string) $existingKey)['product_id'] === $id) {
+            $existingParts = $this->cartKeyParts((string) $existingKey);
+            if ((string) $existingKey !== $key && $existingParts['product_id'] === $id && !$existingParts['design_key']) {
                 $newTotal += (int) $quantity;
             }
         }
@@ -331,11 +469,13 @@ class PageController extends Controller
         $product->quantity = $validated['quantity'];
         $productQuantity = 0;
         foreach ($cart as $lineKey => $quantity) {
-            if ($this->cartKeyParts((string) $lineKey)['product_id'] === $parts['product_id']) {
+            $lineParts = $this->cartKeyParts((string) $lineKey);
+            if ($lineParts['product_id'] === $parts['product_id'] && !$lineParts['design_key']) {
                 $productQuantity += (int) ((string) $lineKey === (string) $id ? $validated['quantity'] : $quantity);
             }
         }
-        if ($error = $this->availabilityError($product, $productQuantity)) {
+        // Designed cakes are made to order and skip the stock check.
+        if (!$parts['design_key'] && $error = $this->availabilityError($product, $productQuantity)) {
             return $request->expectsJson() ? response()->json(['message' => $error], 422) : back()->with('error', $error);
         }
         $cart[$id] = $validated['quantity'];
@@ -369,6 +509,11 @@ class PageController extends Controller
 
         unset($cart[$id]);
         session()->put('cart', $cart);
+
+        $designKey = $this->cartKeyParts($id)['design_key'];
+        if ($designKey) {
+            session()->forget('cake_designs.' . $designKey);
+        }
 
         return redirect()->route('cart')
             ->with('success', 'Product removed from your cart!');
@@ -410,7 +555,7 @@ class PageController extends Controller
         ]);
     }
 
-    public function placeOrder(Request $request): RedirectResponse
+    public function placeOrder(Request $request, WhatsAppService $whatsApp): RedirectResponse
     {
         $validated = $request->validate([
             'customer_name' => 'required|string|max:120',
@@ -421,6 +566,7 @@ class PageController extends Controller
             'payment_method' => 'required|in:Cash on Delivery',
             'quantities' => 'sometimes|array',
             'quantities.*' => 'required|integer|min:1|max:99',
+            'whatsapp_opt_in' => 'nullable|boolean',
         ]);
 
         $cart = $request->session()->get('cart', []);
@@ -466,7 +612,8 @@ class PageController extends Controller
 
         try {
             $orderId = DB::transaction(function () use ($validated, $products, $cart) {
-            $quantitiesByProduct = $products->groupBy('product_id')->map(fn ($lines) => $lines->sum(fn ($line) => (int) $cart[$line->line_key]));
+            // Designed cakes are made to order, so only normal products use stock.
+            $quantitiesByProduct = $products->filter(fn ($line) => !$line->design_key)->groupBy('product_id')->map(fn ($lines) => $lines->sum(fn ($line) => (int) $cart[$line->line_key]));
             $lockedProducts = DB::table('products')->whereIn('product_id', $quantitiesByProduct->keys())->lockForUpdate()->get()->keyBy('product_id');
             foreach ($quantitiesByProduct as $productId => $quantity) {
                 $current = $lockedProducts->get($productId);
@@ -505,7 +652,11 @@ class PageController extends Controller
                 'stock_deducted' => true,
                 'payment_method' => $validated['payment_method'],
                 'status' => 'Pending',
+                'order_date' => now(),
+                'whatsapp_opt_in' => (bool) ($validated['whatsapp_opt_in'] ?? false),
             ], 'order_id');
+
+            OrderStatusUpdate::record($orderId, 'Pending');
 
             foreach ($products as $product) {
                 $quantity = (int) $cart[$product->line_key];
@@ -515,6 +666,7 @@ class PageController extends Controller
                     'order_id' => $orderId,
                     'product_id' => $product->product_id,
                     'option_name' => $product->option_name,
+                    'custom_details' => $product->custom_details,
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'subtotal' => $unitPrice * $quantity,
@@ -531,8 +683,10 @@ class PageController extends Controller
             return redirect()->route('cart')->with('error', $exception->getMessage());
         }
 
-        $request->session()->forget('cart');
+        $request->session()->forget(['cart', 'cake_designs']);
         $request->session()->put('last_order_id', $orderId);
+
+        $whatsApp->sendOrderConfirmation(DB::table('orders')->where('order_id', $orderId)->first());
 
         return redirect()->route('order-confirmation')
             ->with('success', 'Your order has been placed successfully!')
@@ -629,6 +783,7 @@ class PageController extends Controller
                     'od.product_id',
                     'od.quantity',
                     'od.option_name',
+                    'od.custom_details',
                     'od.unit_price',
                     'od.subtotal',
                     'p.name as product_name',
@@ -640,6 +795,7 @@ class PageController extends Controller
         return $this->page('pages.order-confirmation', 'Order Confirmation', [
             'order' => $order,
             'orderItems' => $orderItems,
+            'statusUpdates' => $order ? OrderStatusUpdate::where('order_id', $order->order_id)->orderBy('update_id')->get() : collect(),
         ]);
     }
 
@@ -696,6 +852,7 @@ class PageController extends Controller
                 'od.product_id',
                 'od.quantity',
                 'od.option_name',
+                'od.custom_details',
                 'od.unit_price',
                 'od.subtotal',
                 'p.name as product_name',
@@ -706,6 +863,7 @@ class PageController extends Controller
         return $this->page('pages.order-details', 'Order Details', [
             'order' => $order,
             'orderItems' => $orderItems,
+            'statusUpdates' => $order ? OrderStatusUpdate::where('order_id', $order->order_id)->orderBy('update_id')->get() : collect(),
         ]);
     }
 

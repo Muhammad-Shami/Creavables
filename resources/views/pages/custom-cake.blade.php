@@ -16,6 +16,7 @@
                 <span class="eyebrow">YOUR IDEA, OUR CRAFT</span>
                 <h2>Let’s create something <em>beautiful</em></h2>
                 <p>Share a few details below. Our team will review your request and get in touch to discuss the design, price and advance payment.</p>
+                <p class="mb-0">Prefer to see it first? <a href="{{ route('cake-designer.create') }}">Try the Live Cake Designer</a> and order instantly.</p>
             </div>
             <div class="custom-cake-note"><i class="bi bi-heart-fill"></i><span>Baked with love,<br>made for your moment.</span></div>
         </div>

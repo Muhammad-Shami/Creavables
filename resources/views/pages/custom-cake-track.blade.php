@@ -21,6 +21,10 @@
         @elseif($customRequest->status === 'Awaiting Customer')<div class="alert alert-warning mb-0">We are waiting for your response. Please contact our team if you have any questions.</div>
         @elseif($customRequest->status === 'Confirmed')<div class="alert alert-success mb-0">Your customized cake order is confirmed. Order number: #{{ $customRequest->order_id }}.</div>
         @elseif($customRequest->status === 'Declined')<div class="alert alert-secondary mb-0">This request has been closed. You can contact us if you want to discuss a new request.</div>@endif
+        @if($order)
+            <h3 class="h5 mt-4">Order Tracking</h3>
+            @include('components.order-tracking')
+        @endif
     </div>
     <a href="{{ route('shop') }}" class="btn btn-primary-custom mt-4">Back to Shop</a>
 </div></main>

@@ -7,8 +7,10 @@ use App\Http\Controllers\Admin\AdminPageController as Admin;
 use App\Http\Controllers\Admin\AdminCategoryController;
 use App\Http\Controllers\Admin\AdminContactMessageController;
 use App\Http\Controllers\Admin\AdminCustomerController;
+use App\Http\Controllers\Admin\AdminDietaryTagController;
 use App\Http\Controllers\Admin\CustomCakeRequestController as AdminCustomCakeRequests;
 use App\Http\Controllers\CustomCakeController;
+use App\Http\Controllers\CakeDesignerController;
 
 /*
 |--------------------------------------------------------------------------
@@ -25,6 +27,10 @@ Route::get('/shop', [PageController::class, 'shop'])->name('shop');
 Route::get('/customize-cake', [CustomCakeController::class, 'create'])->name('custom-cake.create');
 Route::post('/customize-cake', [CustomCakeController::class, 'store'])->name('custom-cake.store');
 Route::get('/customize-cake/request/{token}', [CustomCakeController::class, 'track'])->name('custom-cake.track');
+
+// Live Cake Designer: build a cake with a live preview and add it straight to the cart.
+Route::get('/cake-designer', [CakeDesignerController::class, 'create'])->name('cake-designer.create');
+Route::post('/cake-designer', [CakeDesignerController::class, 'store'])->name('cake-designer.store');
 
 // Optional ID allows the product card to open the selected product.
 // Without an ID, the controller redirects the visitor back to the shop.
@@ -106,7 +112,10 @@ Route::middleware('auth.customer')->group(function () {
     Route::get('/my-orders/{id}', [PageController::class, 'orderDetails'])
         ->name('my-orders.details');
 
-    Route::put('/my-account/update', [PageController::class, 'updateProfile'])
+    Route::post('/product-details/{id}/reviews', [PageController::class, 'storeProductReview'])
+        ->name('product-reviews.store');
+
+    Route::put('/my-account/update',[PageController::class, 'updateProfile'])
         ->name('my-account.update');
 
     Route::put('/my-account/change-password', [PageController::class, 'changePassword'])
@@ -191,7 +200,16 @@ Route::prefix('admin')
         Route::delete('/categories/{id}', [AdminCategoryController::class, 'destroy'])
             ->name('categories.destroy');
 
-        Route::get('/contact-messages', [AdminContactMessageController::class, 'index'])
+        Route::get('/dietary-tags', [AdminDietaryTagController::class, 'index'])
+            ->name('dietary-tags.index');
+        Route::post('/dietary-tags', [AdminDietaryTagController::class, 'store'])
+            ->name('dietary-tags.store');
+        Route::put('/dietary-tags/{id}', [AdminDietaryTagController::class, 'update'])
+            ->name('dietary-tags.update');
+        Route::delete('/dietary-tags/{id}', [AdminDietaryTagController::class, 'destroy'])
+            ->name('dietary-tags.destroy');
+
+        Route::get('/contact-messages',[AdminContactMessageController::class, 'index'])
             ->name('contact-messages.index');
         Route::get('/contact-messages/{id}', [AdminContactMessageController::class, 'show'])
             ->name('contact-messages.show');

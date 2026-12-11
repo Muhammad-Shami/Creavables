@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CustomCakeRequest;
+use App\Models\Order;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -52,9 +53,14 @@ class CustomCakeController extends Controller
     {
         $customRequest = CustomCakeRequest::where('token', $token)->firstOrFail();
 
+        // Once confirmed, the request becomes a normal order and uses the same order tracking.
+        $order = $customRequest->order_id ? Order::find($customRequest->order_id) : null;
+
         return view('pages.custom-cake-track', [
             'pageTitle' => 'Customization Request',
             'customRequest' => $customRequest,
+            'order' => $order,
+            'statusUpdates' => $order ? $order->statusUpdates()->orderBy('update_id')->get() : collect(),
         ]);
     }
 }

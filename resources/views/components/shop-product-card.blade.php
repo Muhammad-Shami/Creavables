@@ -1,4 +1,4 @@
-<div class="col-12 col-sm-6 col-lg-4">
+<div class="col-12 col-sm-6 col-lg-4" data-dietary="{{ $product->dietaryTags->map(fn ($tag) => $tag->slug)->implode(' ') }}">
     <article class="product-card h-100">
 
         <a class="product-image-wrap"
@@ -25,6 +25,11 @@
             <div>
                 <h3>{{ $product->name }}</h3>
                 <p class="product-note">Freshly made with love</p>
+                @if($product->dietaryTags->isNotEmpty())
+                    <div class="dietary-badges">
+                        @foreach($product->dietaryTags as $tag)<span class="dietary-badge">{{ $tag->tag_name }}</span>@endforeach
+                    </div>
+                @endif
             </div>
 
             <div class="d-flex justify-content-between align-items-center mt-3">

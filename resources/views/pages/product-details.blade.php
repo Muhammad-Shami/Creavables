@@ -88,6 +88,18 @@
                     {{ $product->description ? preg_replace('/creavables?/i', 'Craveable', $product->description) : 'Freshly made with love. A delicious treat for your sweet cravings.' }}
                 </p>
 
+                @if($product->dietaryTags->isNotEmpty())
+                    <div class="dietary-badges mb-2">
+                        @foreach($product->dietaryTags as $tag)<span class="dietary-badge"><i class="bi bi-check2-circle me-1"></i>{{ $tag->tag_name }}</span>@endforeach
+                    </div>
+                @endif
+
+                <div class="allergy-note">
+                    <strong><i class="bi bi-exclamation-triangle me-1"></i>Allergy information</strong>
+                    @if($product->allergen_info)<p class="mb-1">{{ $product->allergen_info }}</p>@endif
+                    <p class="mb-0">Our kitchen also handles eggs, dairy, wheat and nuts, so cross contact is possible. Please contact us before ordering if you have a severe allergy.</p>
+                </div>
+
                 @if(!empty($minimumQuantity))
                     <p class="mt-2">
                         <strong>
@@ -143,6 +155,9 @@
                 <div class="d-flex flex-wrap gap-3 mt-4">
 
                     @if(str_contains(strtolower($product->name), 'customized cake'))
+                        <a href="{{ route('cake-designer.create') }}" class="btn btn-outline-custom">
+                            Design Your Cake Live
+                        </a>
                         <a href="{{ route('custom-cake.create') }}" class="btn btn-outline-custom">
                             Request a Custom Cake
                         </a>
@@ -157,6 +172,76 @@
             </div>
 
         </div>
+
+        {{-- Customer reviews --}}
+        <section class="product-reviews mt-5" id="reviews">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h2 class="h3 mb-0">Customer Reviews</h2>
+                @if($reviews->isNotEmpty())
+                    <div class="review-average">
+                        <span class="review-stars" aria-label="{{ $averageRating }} out of 5">
+                            @for($i = 1; $i <= 5; $i++)<i class="bi {{ $i <= round($averageRating) ? 'bi-star-fill' : 'bi-star' }}"></i>@endfor
+                        </span>
+                        <strong>{{ number_format($averageRating, 1) }}</strong>
+                        <span class="text-muted">({{ $reviews->count() }} {{ \Illuminate\Support\Str::plural('review', $reviews->count()) }})</span>
+                    </div>
+                @endif
+            </div>
+
+            @if($canReview)
+                <div class="form-panel mb-4">
+                    <h3 class="h5">Write a review</h3>
+                    <form action="{{ route('product-reviews.store', $product->product_id) }}" method="POST" enctype="multipart/form-data">
+                        @csrf
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label" for="rating">Rating</label>
+                                <select id="rating" name="rating" class="form-select" required>
+                                    @for($i = 5; $i >= 1; $i--)<option value="{{ $i }}" @selected((int) old('rating', 5) === $i)>{{ $i }} {{ $i === 1 ? 'star' : 'stars' }}</option>@endfor
+                                </select>
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label" for="review_photos">Photos <small>(optional, up to 3)</small></label>
+                                <input id="review_photos" type="file" name="photos[]" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple>
+                                <small class="text-muted">JPG, PNG or WEBP · Maximum 2 MB each.</small>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="review">Your review</label>
+                                <textarea id="review" name="review" class="form-control" rows="3" minlength="10" maxlength="1000" required placeholder="How did it taste?">{{ old('review') }}</textarea>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary-custom mt-3">Submit Review</button>
+                    </form>
+                </div>
+            @elseif(!$hasReviewed)
+                <p class="text-muted small">Only customers who have received this product can leave a review.</p>
+            @endif
+
+            @forelse($reviews as $review)
+                <article class="review-item">
+                    <div class="d-flex justify-content-between flex-wrap gap-2">
+                        <strong>{{ $review->user?->name ?? 'Customer' }}</strong>
+                        <small class="text-muted">{{ $review->created_at?->format('d M Y') }}</small>
+                    </div>
+                    <span class="review-stars small">
+                        @for($i = 1; $i <= 5; $i++)<i class="bi {{ $i <= $review->rating ? 'bi-star-fill' : 'bi-star' }}"></i>@endfor
+                    </span>
+                    <span class="badge bg-light text-success border ms-1"><i class="bi bi-patch-check"></i> Verified purchase</span>
+                    <p class="mt-2 mb-2">{{ $review->review }}</p>
+                    @if($review->photos)
+                        <div class="review-photos">
+                            @foreach($review->photos as $photo)
+                                <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($photo) }}" target="_blank" rel="noopener">
+                                    <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($photo) }}" alt="Review photo" loading="lazy">
+                                </a>
+                            @endforeach
+                        </div>
+                    @endif
+                </article>
+            @empty
+                <p class="text-muted">No reviews yet.</p>
+            @endforelse
+        </section>
 
     </div>
 </main>

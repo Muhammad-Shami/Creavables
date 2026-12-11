@@ -95,6 +95,15 @@
                             >{{ old('instructions') }}</textarea>
                         </div>
 
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="whatsapp_opt_in" id="whatsapp_opt_in" value="1" @checked(old('whatsapp_opt_in'))>
+                                <label class="form-check-label" for="whatsapp_opt_in">
+                                    <i class="bi bi-whatsapp text-success"></i> Send my order confirmation and delivery updates on WhatsApp to the phone number above
+                                </label>
+                            </div>
+                        </div>
+
                     </div>
                 </div>
 
@@ -109,7 +118,7 @@
                     @foreach($products as $product)
 
                         <div class="summary-line checkout-order-line" data-checkout-row data-unit-price="{{ $product->price }}">
-                            <span>{{ $product->name }} @if($product->option_name)<small class="text-muted">{{ $product->option_name }}</small>@endif</span>
+                            <span>{{ $product->name }} @if($product->option_name)<small class="text-muted">{{ $product->option_name }}</small>@endif @if($product->custom_details)<small class="d-block text-muted">{{ $product->custom_details }}</small>@endif</span>
                             <div class="checkout-quantity-control">
                                 <label class="visually-hidden" for="checkout-quantity-{{ $loop->index }}">Quantity for {{ $product->name }}</label>
                                 <input

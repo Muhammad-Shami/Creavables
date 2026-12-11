@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CustomCakeRequest;
+use App\Models\OrderStatusUpdate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -110,6 +111,8 @@ class CustomCakeRequestController extends Controller
                 'status' => 'Confirmed',
                 'order_date' => now(),
             ], 'order_id');
+
+            OrderStatusUpdate::record($orderId, 'Confirmed');
 
             DB::table('order_details')->insert([
                 'order_id' => $orderId,

@@ -25,6 +25,7 @@
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('about') ? 'active' : '' }}" href="{{ route('about') }}">About</a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('shop') ? 'active' : '' }}" href="{{ route('shop') }}">Shop</a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('custom-cake.*') ? 'active' : '' }}" href="{{ route('custom-cake.create') }}">Customize Cake</a></li>
+                <li class="nav-item"><a class="nav-link {{ request()->routeIs('cake-designer.*') ? 'active' : '' }}" href="{{ route('cake-designer.create') }}">Cake Designer</a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('contact') ? 'active' : '' }}" href="{{ route('contact') }}">Contact</a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.*') ? 'active' : '' }}" href="{{ route('admin.login') }}">Admin Portal</a></li>
             </ul>
@@ -94,5 +95,6 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{{ asset('assets/js/script.js') }}"></script>
 <script src="{{ asset('assets/js/validation.js') }}"></script>
+@stack('scripts')
 </body>
 </html>

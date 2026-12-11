@@ -150,7 +150,8 @@
                     $barColor = match($status) {
                         'Pending' => 'bg-warning',
                         'Confirmed' => 'bg-info',
-                        'Preparing' => 'bg-primary',
+                        'Baking', 'Decorating' => 'bg-primary',
+                        'Out for Delivery' => 'bg-info',
                         'Delivered' => 'bg-success',
                         'Cancelled' => 'bg-danger',
                         default => 'bg-secondary'

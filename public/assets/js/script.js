@@ -14,9 +14,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const sort = document.getElementById('sortProducts');
         const noProducts = document.getElementById('noProducts');
 
+        const dietaryBoxes = Array.from(document.querySelectorAll('#dietaryFilter input[type="checkbox"]'));
+
         function updateProducts() {
             const term = (search?.value || '').toLowerCase().trim();
             const selectedCategory = category?.value || '';
+            const selectedDiets = dietaryBoxes.filter(box => box.checked).map(box => box.value);
 
             const sortedCards = [...cards];
 
@@ -51,9 +54,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 const matchesCategory =
                     !selectedCategory || categoryText === selectedCategory;
 
+                // A product must have every selected dietary tag.
+                const productDiets = (card.dataset.dietary || '').split(' ');
+                const matchesDiet = selectedDiets.every(diet => productDiets.includes(diet));
+
                 card.classList.toggle(
                     'd-none',
-                    !(matchesSearch && matchesCategory)
+                    !(matchesSearch && matchesCategory && matchesDiet)
                 );
 
                 grid.appendChild(card);
@@ -71,6 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
         search?.addEventListener('input', updateProducts);
         category?.addEventListener('change', updateProducts);
         sort?.addEventListener('change', updateProducts);
+        dietaryBoxes.forEach(box => box.addEventListener('change', updateProducts));
 
         updateProducts();
     }

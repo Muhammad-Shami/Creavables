@@ -1538,3 +1538,70 @@ a {
         font-size: 18px;
     }
 }
+
+/* =====================================
+   DIETARY TAGS, ALLERGY NOTES & FILTERS
+   ===================================== */
+.dietary-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dietary-filter small { flex-basis: 100%; }
+.dietary-filter-label { font-weight: 600; color: var(--brown); font-size: .9rem; }
+.dietary-chip, .designer-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px solid #ead9cf; border-radius: 999px; background: var(--white); color: var(--ink); font-size: .88rem; cursor: pointer; transition: .2s ease; user-select: none; }
+.dietary-chip:hover, .designer-chip:hover { border-color: var(--caramel); }
+.btn-check:checked + .dietary-chip, .btn-check:checked + .designer-chip { background: var(--brown); border-color: var(--brown); color: var(--white); }
+.btn-check:focus-visible + .dietary-chip, .btn-check:focus-visible + .designer-chip { outline: 2px solid var(--caramel); outline-offset: 2px; }
+.dietary-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dietary-badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: #eef7ef; color: #2f6b3a; font-size: .75rem; font-weight: 600; }
+.allergy-note { margin-top: 14px; padding: 12px 14px; border-left: 3px solid var(--caramel); border-radius: 10px; background: #fff4ea; font-size: .88rem; color: var(--ink); }
+
+/* =====================================
+   PRODUCT REVIEWS
+   ===================================== */
+.review-stars { color: #E0A33A; letter-spacing: 1px; }
+.review-average { display: flex; align-items: center; gap: 8px; }
+.review-item { padding: 18px 0; border-bottom: 1px solid #f0e4dd; }
+.review-item p { overflow-wrap: anywhere; }
+.review-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.review-photos img { width: 90px; height: 90px; object-fit: cover; border-radius: 10px; }
+
+/* =====================================
+   ORDER TRACKING TIMELINE
+   ===================================== */
+.tracking-steps { display: flex; list-style: none; margin: 0; padding: 0; }
+.tracking-step { position: relative; flex: 1; text-align: center; padding: 0 4px; color: var(--muted); }
+.tracking-step::before { content: ""; position: absolute; top: 17px; left: -50%; width: 100%; height: 3px; background: #efe3dc; z-index: 0; }
+.tracking-step:first-child::before { display: none; }
+.tracking-step.is-done::before { background: var(--caramel); }
+.tracking-dot { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: #f5ebe5; color: var(--muted); font-size: .9rem; }
+.tracking-step.is-done .tracking-dot { background: var(--caramel); color: var(--white); }
+.tracking-step.is-current .tracking-dot { background: var(--brown); box-shadow: 0 0 0 5px rgba(197, 139, 85, .25); }
+.tracking-label { display: block; margin-top: 8px; font-size: .85rem; font-weight: 600; }
+.tracking-step.is-done .tracking-label { color: var(--brown); }
+.tracking-time { display: block; font-size: .75rem; color: var(--muted); min-height: 1em; }
+@media (max-width: 767px) {
+    .tracking-steps { flex-direction: column; gap: 14px; }
+    .tracking-step { display: grid; grid-template-columns: 36px 1fr; column-gap: 12px; text-align: left; padding: 0; }
+    .tracking-step::before { top: -14px; left: 17px; width: 3px; height: 14px; }
+    .tracking-dot { grid-row: span 2; }
+    .tracking-label { margin-top: 0; }
+}
+
+/* =====================================
+   PAIRS WELL WITH (CART)
+   ===================================== */
+.pairs-well-card { overflow: hidden; border: 1px solid #f0e4dd; border-radius: 14px; background: var(--white); box-shadow: var(--shadow); }
+.pairs-well-card img { width: 100%; height: 110px; object-fit: cover; }
+
+/* =====================================
+   LIVE CAKE DESIGNER
+   ===================================== */
+.designer-preview-card { position: sticky; top: 100px; }
+.designer-preview { margin: 12px 0; padding: 12px; border-radius: 16px; background: radial-gradient(circle at center, #fff 0%, var(--cream) 75%); }
+.designer-preview svg { display: block; width: 100%; height: auto; }
+.designer-preview #cakeTop { max-width: 320px; margin: 0 auto; }
+.designer-price { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid #f0e4dd; }
+.designer-price strong { font-size: 1.6rem; color: var(--brown); font-family: 'Playfair Display', serif; }
+.designer-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.designer-swatch { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .15); }
+@media (max-width: 991px) {
+    .designer-preview-card { position: static; }
+}
