@@ -11,5 +11,5 @@
 .DS_Store
 *.sqlite
 database/*.sqlite
-
+.vscode/
 /storage/framework/cache/data/
