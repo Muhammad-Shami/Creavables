@@ -63,6 +63,18 @@
                         </div>
 
                         <div class="col-md-6">
+                            <label class="form-label">Email Address <small class="text-muted">(for order updates)</small></label>
+                            <input
+                                type="email"
+                                name="email"
+                                class="form-control"
+                                value="{{ old('email', auth()->user()?->email) }}"
+                                maxlength="150"
+                                placeholder="you@example.com"
+                            >
+                        </div>
+
+                        <div class="col-md-6">
                             <label class="form-label">City</label>
                             <input
                                 type="text"

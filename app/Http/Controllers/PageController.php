@@ -11,6 +11,7 @@ use App\Models\DietaryTag;
 use App\Models\Order;
 use App\Models\OrderStatusUpdate;
 use App\Models\ProductReview;
+use App\Services\EmailService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
@@ -555,11 +556,12 @@ class PageController extends Controller
         ]);
     }
 
-    public function placeOrder(Request $request, WhatsAppService $whatsApp): RedirectResponse
+    public function placeOrder(Request $request, WhatsAppService $whatsApp, EmailService $emails): RedirectResponse
     {
         $validated = $request->validate([
             'customer_name' => 'required|string|max:120',
             'phone' => 'required|string|max:30',
+            'email' => 'nullable|email|max:150',
             'address' => 'required|string',
             'city' => 'nullable|string|max:100',
             'instructions' => 'nullable|string',
@@ -645,6 +647,7 @@ class PageController extends Controller
                 'user_id' => Auth::id(),
                 'customer_name' => $validated['customer_name'],
                 'phone' => $validated['phone'],
+                'email' => $validated['email'] ?? null,
                 'address' => $validated['address'],
                 'city' => $validated['city'] ?? null,
                 'instructions' => $validated['instructions'] ?? null,
@@ -687,6 +690,7 @@ class PageController extends Controller
         $request->session()->put('last_order_id', $orderId);
 
         $whatsApp->sendOrderConfirmation(DB::table('orders')->where('order_id', $orderId)->first());
+        $emails->sendOrderPlaced($orderId);
 
         return redirect()->route('order-confirmation')
             ->with('success', 'Your order has been placed successfully!')
@@ -751,7 +755,7 @@ class PageController extends Controller
         return $this->page('pages.contact', 'Contact Us');
     }
 
-    public function sendContact(Request $request): RedirectResponse
+    public function sendContact(Request $request, EmailService $emails): RedirectResponse
     {
         $validated = $request->validate([
             'name' => 'required|string|max:120',
@@ -760,7 +764,9 @@ class PageController extends Controller
             'message' => 'required|string',
         ]);
 
-        ContactMessage::create($validated + ['created_at' => now()]);
+        $contact = ContactMessage::create($validated + ['created_at' => now()]);
+
+        $emails->sendContactReceived($contact);
 
         return redirect()->route('contact')
             ->with('success', 'Your message has been sent successfully!');

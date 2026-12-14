@@ -63,6 +63,21 @@
                 </form>
             </div>
         </div>
+
+        <div class="admin-panel mb-4">
+            <h3 class="mb-3"><i class="bi bi-reply me-1"></i> Reply by Email</h3>
+            <form action="{{ route('admin.contact-messages.reply', $msg->message_id) }}" method="POST">
+                @csrf
+                <label class="form-label" for="reply_message">Your reply to {{ $msg->email }}</label>
+                <textarea id="reply_message" name="reply_message" class="form-control @error('reply_message') is-invalid @enderror" rows="6" maxlength="5000" required placeholder="Hi {{ $msg->name }}, ...">{{ old('reply_message') }}</textarea>
+                @error('reply_message')
+                    <div class="invalid-feedback">{{ $message }}</div>
+                @enderror
+                <button type="submit" class="btn btn-primary-custom btn-sm mt-3">
+                    <i class="bi bi-send me-1"></i> Send Reply
+                </button>
+            </form>
+        </div>
     </div>
 
     {{-- Sender Details Sidebar --}}

@@ -15,6 +15,7 @@ use App\Models\DietaryTag;
 use App\Models\Order;
 use App\Models\OrderStatusUpdate;
 use App\Models\Product;
+use App\Services\EmailService;
 use App\Services\WhatsAppService;
 use Throwable;
 
@@ -469,7 +470,8 @@ public function addProduct(): View
     public function updateOrderStatus(
         Request $request,
         int $id,
-        WhatsAppService $whatsApp
+        WhatsAppService $whatsApp,
+        EmailService $emails
     ): RedirectResponse {
         $validated = $request->validate([
             'status' => [
@@ -528,6 +530,7 @@ public function addProduct(): View
 
         if ($statusChanged) {
             $whatsApp->sendStatusUpdate(DB::table('orders')->where('order_id', $id)->first(), $validated['status']);
+            $emails->sendStatusUpdate($id, $validated['status']);
         }
 
         return redirect()

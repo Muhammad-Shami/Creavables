@@ -31,6 +31,9 @@
                     @if($order->whatsapp_opt_in ?? false)
                         <p class="small text-muted mt-2 mb-0"><i class="bi bi-whatsapp text-success me-1"></i>We will send updates about this order on WhatsApp.</p>
                     @endif
+                    @if(!empty($order->email))
+                        <p class="small text-muted mt-2 mb-0"><i class="bi bi-envelope text-primary me-1"></i>A confirmation has been emailed to {{ $order->email }}. We will email you when the status changes.</p>
+                    @endif
                 </section>
 
                 <section class="summary-card mb-4">

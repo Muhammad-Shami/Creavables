@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
 use App\Models\ContactMessage;
+use App\Services\EmailService;
 use Throwable;
 
 class AdminContactMessageController extends Controller {
@@ -73,6 +74,26 @@ class AdminContactMessageController extends Controller {
         $statusText = $newStatus ? 'marked as read' : 'marked as unread';
 
         return back()->with('success', "Message from {$message->name} was {$statusText}.");
+    }
+
+    public function reply(Request $request, $id, EmailService $emails): RedirectResponse {
+        $message = ContactMessage::findOrFail($id);
+
+        $validated = $request->validate([
+            'reply_message' => 'required|string|max:5000',
+        ]);
+
+        if (!$emails->sendContactReply($message, $validated['reply_message'])) {
+            return back()
+                ->withInput()
+                ->with('error', 'The reply could not be sent. Please check the MAIL_* settings in .env and try again.');
+        }
+
+        if (!$message->is_read) {
+            $message->update(['is_read' => true]);
+        }
+
+        return back()->with('success', "Your reply was emailed to {$message->email}.");
     }
 
     public function destroy($id): RedirectResponse {

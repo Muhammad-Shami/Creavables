@@ -54,6 +54,23 @@ The schema is supplied as Laravel migrations under `database/migrations`. It cov
 
 Each product has its own availability setting (`Available` or `Coming Soon`) and a separate stock quantity. New sample products get demo stock so the local catalogue can be tried; review and update stock in Admin before using seeded products for real sales. Products already in a database receive a stock value of zero if they did not have one, so enter the real inventory in Admin before accepting orders.
 
+## Email (Mailtrap sandbox)
+
+The site sends these emails through `app/Services/EmailService.php`:
+
+- Customer: welcome email after registration, order confirmation, order status changes, contact-form acknowledgement, custom cake request received, custom cake order confirmed
+- Admin (`MAIL_ADMIN_ADDRESS`): new order, new contact message (reply goes straight to the customer), new custom cake request
+- Admin can reply to a contact message by email from **Admin > Contact Messages > (message) > Reply by Email**
+
+In development every email goes to the [Mailtrap Email Sandbox](https://mailtrap.io), so nothing reaches real inboxes:
+
+1. Create a free Mailtrap account, open **Email Testing > Inboxes**, pick your inbox and open **SMTP Settings**.
+2. Copy the username and password into `MAIL_USERNAME` and `MAIL_PASSWORD` in `.env` (host `sandbox.smtp.mailtrap.io`, port `2525` are already set).
+3. Run `php artisan config:clear`, then `php artisan migrate` (adds the optional `email` column to `orders`).
+4. Run `php artisan app:test-email` and check the Mailtrap inbox.
+
+Set `MAIL_MAILER=log` to write emails to `storage/logs/laravel.log` instead. If sending fails, the order/registration/message is still saved and the error is written to the log.
+
 ## Validation
 
 Run the automated feature suite with `vendor/bin/phpunit` (Windows: `php vendor/bin/phpunit`). Tests use an in-memory SQLite database and start with a fresh schema for each test, so the local database file and any MySQL database are not changed. Migration names use consistent `snake_case` tables so they work on case-sensitive MySQL hosts as well as XAMPP.

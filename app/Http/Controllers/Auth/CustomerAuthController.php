@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\EmailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -104,7 +105,7 @@ class CustomerAuthController extends Controller
     /**
      * Handle a customer registration request.
      */
-    public function register(Request $request): RedirectResponse
+    public function register(Request $request, EmailService $emails): RedirectResponse
     {
         $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -126,6 +127,8 @@ class CustomerAuthController extends Controller
             'password' => Hash::make($request->input('password')),
             'role' => 'customer',
         ]);
+
+        $emails->sendWelcome($user);
 
         Auth::login($user);
 

@@ -13,7 +13,7 @@ use Throwable;
 class WhatsAppService
 {
     // Customer-friendly text for each order status.
-    private const STATUS_MESSAGES = [
+    public const STATUS_MESSAGES = [
         'Pending' => 'we have received your order and will confirm it shortly.',
         'Confirmed' => 'your order has been confirmed.',
         'Baking' => 'your treats are now being baked.',

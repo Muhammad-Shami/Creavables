@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CustomCakeRequest;
 use App\Models\OrderStatusUpdate;
+use App\Services\EmailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,7 @@ class CustomCakeRequestController extends Controller
         return back()->with('success', 'Request updated successfully.');
     }
 
-    public function confirmOrder(Request $request, int $id): RedirectResponse
+    public function confirmOrder(Request $request, int $id, EmailService $emails): RedirectResponse
     {
         $validated = $request->validate([
             'final_price' => 'required|numeric|min:1|max:9999999',
@@ -76,7 +77,8 @@ class CustomCakeRequestController extends Controller
             'advance_received.accepted' => 'Confirm that the advance payment has actually been received before creating the order.',
         ]);
 
-        $orderId = DB::transaction(function () use ($id, $validated) {
+        try {
+            $orderId = DB::transaction(function () use ($id, $validated) {
             $customRequest = CustomCakeRequest::where('request_id', $id)->lockForUpdate()->firstOrFail();
             if ($customRequest->order_id) {
                 abort(409, 'This request already has an order.');
@@ -103,6 +105,7 @@ class CustomCakeRequestController extends Controller
                 'user_id' => $customRequest->user_id,
                 'customer_name' => $customRequest->customer_name,
                 'phone' => $customRequest->phone,
+                'email' => $customRequest->email,
                 'address' => $customRequest->delivery_address,
                 'city' => $customRequest->city,
                 'instructions' => $instructions,
@@ -131,7 +134,12 @@ class CustomCakeRequestController extends Controller
             ]);
 
             return $orderId;
-        });
+            });
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        $emails->sendOrderPlaced($orderId, false);
 
         return redirect()->route('admin.order-details', $orderId)
             ->with('success', 'Customized cake order confirmed and added to the existing Orders system.');

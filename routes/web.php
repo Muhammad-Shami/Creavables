@@ -215,6 +215,8 @@ Route::prefix('admin')
             ->name('contact-messages.show');
         Route::post('/contact-messages/{id}/toggle-read', [AdminContactMessageController::class, 'toggleRead'])
             ->name('contact-messages.toggle-read');
+        Route::post('/contact-messages/{id}/reply', [AdminContactMessageController::class, 'reply'])
+            ->name('contact-messages.reply');
         Route::delete('/contact-messages/{id}', [AdminContactMessageController::class, 'destroy'])
             ->name('contact-messages.destroy');
 

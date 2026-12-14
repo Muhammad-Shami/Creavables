@@ -30,6 +30,7 @@ class Order extends Model
         'status',
         'order_date',
         'whatsapp_opt_in',
+        'email',
     ];
 
     public function user(): BelongsTo
