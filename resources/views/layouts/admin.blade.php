@@ -25,6 +25,7 @@
             <a class="{{ request()->routeIs('admin.categories.*') ? 'active' : '' }}" href="{{ route('admin.categories.index') }}"><i class="bi bi-tags"></i> Categories</a>
             <a class="{{ request()->routeIs('admin.dietary-tags.*') ? 'active' : '' }}" href="{{ route('admin.dietary-tags.index') }}"><i class="bi bi-shield-check"></i> Dietary Tags</a>
             <a class="{{ request()->routeIs('admin.contact-messages.*') ? 'active' : '' }}" href="{{ route('admin.contact-messages.index') }}"><i class="bi bi-envelope"></i> Contact Messages</a>
+            <a class="{{ request()->routeIs('admin.whatsapp-offers') ? 'active' : '' }}" href="{{ route('admin.whatsapp-offers') }}"><i class="bi bi-whatsapp"></i> WhatsApp Offers</a>
             <a href="{{ route('contact') }}"><i class="bi bi-chat-dots"></i> Contact Page</a>
         </nav>
     </div>

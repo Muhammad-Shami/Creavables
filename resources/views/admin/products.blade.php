@@ -87,7 +87,7 @@
                         <td>
                             @if ($product->image)
                                 <img
-                                    src="{{ preg_match('/^https?:\/\//i', $product->image) ? $product->image : asset('storage/' . $product->image) }}"
+                                    src="{{ \App\Models\Product::imageUrl($product->image) }}"
                                     alt="{{ $product->name }}"
                                     width="55"
                                     height="55"

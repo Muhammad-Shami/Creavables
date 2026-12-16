@@ -19,6 +19,7 @@ class CustomCakeRequestTest extends TestCase
         Storage::fake('public');
 
         $response = $this->post(route('custom-cake.store'), [
+            'advance_agreed' => '1',
             'customer_name' => 'Test Customer',
             'phone' => '03001234567',
             'email' => 'test@example.com',

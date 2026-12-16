@@ -75,6 +75,35 @@
             No desserts are available yet or match your search.
         </p>
 
+        {{-- Separate dietary section, grouped by what each dessert leaves out. --}}
+        @if($dietaryTags->isNotEmpty())
+            <section class="dietary-section" id="dietary-choices" aria-labelledby="dietaryHeading">
+                <div class="text-center mb-4">
+                    <span class="eyebrow">DIETARY CHOICES</span>
+                    <h2 id="dietaryHeading">Shop by what's left out</h2>
+                    <p class="text-muted mb-0">Only desserts verified by our team appear here. Please read the allergy notes before ordering.</p>
+                </div>
+
+                @foreach($dietaryTags as $tag)
+                    @php
+                        $tagged = $products->filter(fn ($product) => $product->dietaryTags->contains('tag_id', $tag->tag_id));
+                        $removed = ['Sugar Free' => 'Made without sugar', 'Eggless' => 'Made without eggs', 'Nut Free' => 'Made without nuts'][$tag->tag_name] ?? null;
+                    @endphp
+                    <div class="dietary-group" id="dietary-{{ $tag->slug }}">
+                        <h3>{{ $tag->tag_name }}</h3>
+                        @if($removed)<p class="text-muted">{{ $removed }}</p>@endif
+                        <div class="row g-4">
+                            @forelse($tagged as $product)
+                                @include('components.shop-product-card', ['product' => $product])
+                            @empty
+                                <p class="text-muted mb-0">No verified desserts in this group yet. <a href="{{ route('contact') }}">Ask our team</a> about your dietary needs.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                @endforeach
+            </section>
+        @endif
+
     </div>
 </main>
 

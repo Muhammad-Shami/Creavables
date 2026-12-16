@@ -3,18 +3,18 @@
 return [
 
     /*
-    | WhatsApp Cloud API (official Meta integration).
-    | Business-initiated messages must use an approved message template.
-    | The template body should have 3 variables: {{1}} customer name,
-    | {{2}} order number, {{3}} update message.
+    | WhatsApp through Brevo. Messages use templates approved in Brevo.
+    | Update template variables: NAME, REFERENCE, MESSAGE.
+    | Offer template variables: NAME, MESSAGE.
     */
     'whatsapp' => [
-        'token' => env('WHATSAPP_ACCESS_TOKEN'),
-        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
-        'template' => env('WHATSAPP_TEMPLATE_NAME', 'order_update'),
-        'language' => env('WHATSAPP_TEMPLATE_LANGUAGE', 'en'),
-        'api_version' => env('WHATSAPP_API_VERSION', 'v21.0'),
+        'api_key' => env('BREVO_API_KEY'),
+        'sender' => env('BREVO_WHATSAPP_SENDER'),
+        'update_template' => env('BREVO_WHATSAPP_UPDATE_TEMPLATE_ID'),
+        'offer_template' => env('BREVO_WHATSAPP_OFFER_TEMPLATE_ID'),
         'country_code' => env('WHATSAPP_DEFAULT_COUNTRY_CODE', '92'),
+        // Where customers send the advance, e.g. your Easypaisa or bank account.
+        'advance_payment_details' => env('ADVANCE_PAYMENT_DETAILS'),
     ],
 
 ];

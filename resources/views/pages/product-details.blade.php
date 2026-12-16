@@ -26,7 +26,7 @@
             <div class="col-lg-6">
                 <img
                     class="detail-image"
-                    src="{{ $product->image ? (str_starts_with($product->image, 'http') ? $product->image : \Illuminate\Support\Facades\Storage::disk('public')->url($product->image)) : 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=1100&q=90' }}"
+                    src="{{ $product->image ? (\App\Models\Product::imageUrl($product->image)) : 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=1100&q=90' }}"
                     alt="{{ $product->name }}"
                 >
             </div>
@@ -155,11 +155,8 @@
                 <div class="d-flex flex-wrap gap-3 mt-4">
 
                     @if(str_contains(strtolower($product->name), 'customized cake'))
-                        <a href="{{ route('cake-designer.create') }}" class="btn btn-outline-custom">
-                            Design Your Cake Live
-                        </a>
                         <a href="{{ route('custom-cake.create') }}" class="btn btn-outline-custom">
-                            Request a Custom Cake
+                            Customize This Cake
                         </a>
                     @endif
 

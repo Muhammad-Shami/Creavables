@@ -5,7 +5,7 @@
            href="{{ route('product-details', $product->product_id) }}">
 
             <img
-                src="{{ $product->image ? (str_starts_with($product->image, 'http') ? $product->image : \Illuminate\Support\Facades\Storage::disk('public')->url($product->image)) : 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=700&q=85' }}"
+                src="{{ $product->image ? (\App\Models\Product::imageUrl($product->image)) : 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=700&q=85' }}"
                 alt="{{ $product->name }}"
                 loading="lazy"
             >

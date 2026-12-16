@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CustomCakeRequest;
 use App\Models\OrderStatusUpdate;
 use App\Services\EmailService;
+use App\Services\WhatsAppService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +51,7 @@ class CustomCakeRequestController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, int $id): RedirectResponse
+    public function updateStatus(Request $request, int $id, WhatsAppService $whatsApp): RedirectResponse
     {
         $validated = $request->validate([
             'status' => 'required|in:New,Contacted,Awaiting Customer,Declined',
@@ -62,18 +63,48 @@ class CustomCakeRequestController extends Controller
             return back()->with('error', 'This request has already been converted into an order.');
         }
 
+        $justDeclined = $validated['status'] === 'Declined' && $customRequest->status !== 'Declined';
         $customRequest->update($validated);
+
+        if ($justDeclined) {
+            $whatsApp->sendCakeUpdate($customRequest, 'we are sorry, we are unable to accept this cake request. Please contact us to discuss other options.');
+        }
 
         return back()->with('success', 'Request updated successfully.');
     }
 
-    public function confirmOrder(Request $request, int $id, EmailService $emails): RedirectResponse
+    // Approves the request and sends the customer the final price and advance details.
+    public function sendQuote(Request $request, int $id, WhatsAppService $whatsApp): RedirectResponse
     {
+        $validated = $request->validate(['final_price' => 'required|numeric|min:1|max:9999999']);
+
+        $customRequest = CustomCakeRequest::findOrFail($id);
+        if ($customRequest->order_id || $customRequest->status === 'Declined') {
+            return back()->with('error', 'A price cannot be sent for this request.');
+        }
+
+        $customRequest->update(['final_price' => $validated['final_price'], 'status' => 'Awaiting Customer']);
+
+        $advance = $validated['final_price'] * CustomCakeRequest::ADVANCE_PERCENT / 100;
+        $details = config('services.whatsapp.advance_payment_details') ?: 'Our team will share the payment details with you.';
+        $sent = $whatsApp->sendCakeUpdate($customRequest, 'your cake request is approved. Final price: Rs. ' . number_format((float) $validated['final_price'])
+            . '. Please pay the ' . CustomCakeRequest::ADVANCE_PERCENT . '% advance of Rs. ' . number_format($advance) . ' to confirm your order. ' . $details);
+
+        return back()->with($sent ? 'success' : 'error', $sent
+            ? 'Price saved and sent on WhatsApp.'
+            : 'Price saved, but no WhatsApp message was sent. Check the customer opted in and Brevo is set up.');
+    }
+
+    public function confirmOrder(Request $request, int $id, EmailService $emails, WhatsAppService $whatsApp): RedirectResponse
+    {
+        $minimumAdvance = round((float) $request->input('final_price') * CustomCakeRequest::ADVANCE_PERCENT / 100, 2);
+
         $validated = $request->validate([
             'final_price' => 'required|numeric|min:1|max:9999999',
-            'advance_amount' => 'required|numeric|min:0|lte:final_price',
+            'advance_amount' => 'required|numeric|lte:final_price|min:' . $minimumAdvance,
             'advance_received' => 'accepted',
         ], [
+            'advance_amount.min' => 'The advance must be at least ' . CustomCakeRequest::ADVANCE_PERCENT . '% of the final price (Rs. ' . number_format($minimumAdvance, 2) . ').',
             'advance_received.accepted' => 'Confirm that the advance payment has actually been received before creating the order.',
         ]);
 
@@ -113,6 +144,7 @@ class CustomCakeRequestController extends Controller
                 'payment_method' => 'Manual Advance + Balance Due',
                 'status' => 'Confirmed',
                 'order_date' => now(),
+                'whatsapp_opt_in' => (bool) $customRequest->whatsapp_opt_in,
             ], 'order_id');
 
             OrderStatusUpdate::record($orderId, 'Confirmed');
@@ -140,6 +172,8 @@ class CustomCakeRequestController extends Controller
         }
 
         $emails->sendOrderPlaced($orderId, false);
+        $whatsApp->sendCakeUpdate(CustomCakeRequest::findOrFail($id), 'we have received your advance payment of Rs. '
+            . number_format((float) $validated['advance_amount']) . ". Your order #{$orderId} is confirmed.");
 
         return redirect()->route('admin.order-details', $orderId)
             ->with('success', 'Customized cake order confirmed and added to the existing Orders system.');

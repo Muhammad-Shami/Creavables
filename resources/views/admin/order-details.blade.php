@@ -160,7 +160,7 @@
         @elseif($whatsAppConfigured)
             The customer will receive a WhatsApp message when the status changes.
         @else
-            The customer opted in to WhatsApp updates, but WhatsApp is not configured yet (see WHATSAPP_* settings in .env).
+            The customer opted in to WhatsApp updates, but WhatsApp is not configured yet (see BREVO_* settings in .env).
         @endif
     </p>
 

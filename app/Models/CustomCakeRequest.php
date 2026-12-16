@@ -9,6 +9,9 @@ class CustomCakeRequest extends Model
     protected $table = 'custom_cake_requests';
     protected $primaryKey = 'request_id';
 
+    // Share of the final price the customer must pay before a custom order is confirmed.
+    public const ADVANCE_PERCENT = 40;
+
     protected $fillable = [
         'token', 'user_id', 'customer_name', 'phone', 'email',
         'delivery_address', 'city', 'flavour', 'size', 'design_description',

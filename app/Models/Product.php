@@ -50,4 +50,16 @@ class Product extends Model
     {
         return $this->hasMany(ProductReview::class, 'product_id', 'product_id');
     }
+
+    // Picture address: a web link, a bundled file in public/assets, or an admin upload.
+    public static function imageUrl(string $image): string
+    {
+        if (preg_match('/^https?:\/\//i', $image)) {
+            return $image;
+        }
+
+        return str_starts_with($image, 'assets/')
+            ? asset($image)
+            : \Illuminate\Support\Facades\Storage::disk('public')->url($image);
+    }
 }

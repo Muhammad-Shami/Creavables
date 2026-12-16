@@ -55,7 +55,7 @@
                                     <div class="d-flex align-items-center gap-3">
                                         @if($item->product_image)
                                             <img
-                                                src="{{ str_starts_with($item->product_image, 'http') ? $item->product_image : \Illuminate\Support\Facades\Storage::disk('public')->url($item->product_image) }}"
+                                                src="{{ \App\Models\Product::imageUrl($item->product_image) }}"
                                                 alt="{{ $item->product_name }}"
                                                 style="width:65px;height:65px;object-fit:cover;border-radius:10px;"
                                             >

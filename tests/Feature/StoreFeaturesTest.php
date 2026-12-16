@@ -79,7 +79,8 @@ class StoreFeaturesTest extends TestCase
     public function test_designed_cake_is_priced_on_server_and_ordered_without_using_stock(): void
     {
         $cakeId = $this->product('Customized Cake', ['stock' => 0]);
-        $this->get(route('cake-designer.create'))->assertOk()->assertSee('Live Cake Designer');
+        $this->get(route('custom-cake.create'))->assertOk()->assertSee('LIVE PREVIEW')->assertSee('Send Customization Request');
+        $this->get('/cake-designer')->assertRedirect('/customize-cake');
 
         // 400 heart + 3200 2lb + 1500 tiers + 300 red velvet + 150 + 500 toppings
         $this->post(route('cake-designer.store'), $this->design(['price' => 1]))->assertRedirect(route('cart'));
@@ -103,12 +104,66 @@ class StoreFeaturesTest extends TestCase
             ->assertSessionHasErrors(['shape', 'toppings.0']);
     }
 
+    public function test_combined_page_choices_are_saved_with_a_custom_request(): void
+    {
+        $contact = ['customer_name' => 'Buyer', 'phone' => '03001234567', 'delivery_address' => 'Street 1', 'advance_agreed' => '1'];
+
+        $this->post(route('custom-cake.store'), $this->design() + ['advance_agreed' => '0'] + $contact + ['design_description' => 'Theme'])
+            ->assertSessionHasErrors('advance_agreed');
+        $this->assertSame(0, DB::table('custom_cake_requests')->count());
+
+        // The description stays required even though the choices are added to it.
+        $this->post(route('custom-cake.store'), $this->design() + $contact)->assertSessionHasErrors('design_description');
+
+        $this->post(route('custom-cake.store'), $this->design(['sponge' => 'other']) + $contact + ['design_description' => 'Unicorn theme'])
+            ->assertSessionHasNoErrors();
+
+        $saved = DB::table('custom_cake_requests')->first();
+        $this->assertSame('Other / Discuss with team', $saved->flavour);
+        $this->assertSame('2 LB', $saved->size);
+        $this->assertSame('Happy Birthday', $saved->cake_message);
+        $this->assertStringContainsString('Shape: Heart', $saved->design_description);
+        $this->assertStringContainsString('Unicorn theme', $saved->design_description);
+
+        $this->post(route('cake-designer.store'), $this->design(['sponge' => 'other']))->assertSessionHasErrors('sponge');
+    }
+
     // ---------- Order tracking & WhatsApp ----------
+
+    public function test_custom_cake_whatsapp_messages_and_offers(): void
+    {
+        config(['services.whatsapp.api_key' => 'test-key', 'services.whatsapp.sender' => '923000000000',
+            'services.whatsapp.update_template' => '7', 'services.whatsapp.offer_template' => '8']);
+        \Illuminate\Support\Facades\Http::fake(['api.brevo.com/*' => \Illuminate\Support\Facades\Http::response(['messageId' => 'x'], 201)]);
+
+        $data = ['customer_name' => 'Ali', 'phone' => '0300 1234567', 'delivery_address' => 'Street 1',
+            'flavour' => 'Vanilla', 'size' => '2 LB', 'design_description' => 'Theme', 'advance_agreed' => '1',
+            'whatsapp_opt_in' => '1', 'marketing_opt_in' => '1', 'birthday' => now('Asia/Karachi')->subYears(20)->toDateString()];
+        $this->post(route('custom-cake.store'), $data)->assertSessionHasNoErrors();
+        $id = DB::table('custom_cake_requests')->value('request_id');
+
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->post(route('admin.custom-cake-requests.quote', $id), ['final_price' => 5000])->assertSessionHas('success');
+        $this->actingAs($admin)->patch(route('admin.custom-cake-requests.status', $id), ['status' => 'Declined']);
+        $this->actingAs($admin)->get(route('admin.custom-cake-requests.show', $id))->assertOk();
+        $this->actingAs($admin)->get(route('admin.whatsapp-offers'))->assertOk()->assertSee('923001234567');
+        $this->actingAs($admin)->post(route('admin.whatsapp-offers.send'), ['type' => 'offer', 'message' => 'Ten percent off'])->assertSessionHas('success');
+
+        $greetings = new \App\Console\Commands\SendWhatsAppGreetings();
+        $greetings->setLaravel($this->app);
+        foreach ([1, 2] as $run) {
+            $greetings->run(new \Symfony\Component\Console\Input\ArrayInput([]), new \Symfony\Component\Console\Output\NullOutput());
+        }
+
+        $messages = \Illuminate\Support\Facades\Http::recorded()->map(fn ($pair) => $pair[0]['params']['MESSAGE']);
+        $this->assertCount(5, $messages); // received, price, rejected, offer, one birthday greeting
+        $this->assertStringContainsString('Rs. 2,000', $messages[1]);
+    }
 
     public function test_status_history_is_recorded_and_whatsapp_sent_only_when_opted_in_and_configured(): void
     {
-        config(['services.whatsapp.token' => 'test-token', 'services.whatsapp.phone_number_id' => '12345']);
-        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'x']]])]);
+        config(['services.whatsapp.api_key' => 'test-key', 'services.whatsapp.sender' => '923000000000', 'services.whatsapp.update_template' => '7']);
+        Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 'x'], 201)]);
 
         $productId = $this->product();
         $this->withSession(['cart' => [$productId => 1]])
@@ -121,14 +176,14 @@ class StoreFeaturesTest extends TestCase
 
         $this->assertSame(['Pending', 'Out for Delivery'], DB::table('order_status_updates')->where('order_id', $orderId)->orderBy('update_id')->pluck('status')->all());
         Http::assertSentCount(2);
-        Http::assertSent(fn ($request) => $request['to'] === '923001234567' && $request['type'] === 'template');
+        Http::assertSent(fn ($request) => $request['contactNumbers'] === ['923001234567'] && $request['templateId'] === 7);
 
         $this->get(route('admin.order-details', $orderId))->assertOk()->assertSee('Out for Delivery');
     }
 
     public function test_whatsapp_is_not_sent_without_opt_in(): void
     {
-        config(['services.whatsapp.token' => 'test-token', 'services.whatsapp.phone_number_id' => '12345']);
+        config(['services.whatsapp.api_key' => 'test-key', 'services.whatsapp.sender' => '923000000000', 'services.whatsapp.update_template' => '7']);
         Http::fake();
         $productId = $this->product();
 
@@ -196,6 +251,20 @@ class StoreFeaturesTest extends TestCase
     }
 
     // ---------- Pairs well with ----------
+
+    public function test_party_add_ons_are_seeded_once_and_suggested_in_the_cart(): void
+    {
+        (new \Database\Seeders\PartyAddOnSeeder())->run();
+        (new \Database\Seeders\PartyAddOnSeeder())->run();
+        $this->assertSame(10, DB::table('products')->where('pairs_well', true)->count());
+
+        $cake = $this->product('Plain Cake');
+        $this->post(route('cart.add', $cake), ['quantity' => 1]);
+
+        $this->get(route('cart'))->assertOk()->assertSee('Party Add-ons')
+            ->assertSee('Birthday Candles')->assertSee('Cake Knife')
+            ->assertSee('photo-1711995559220-1fafa7aa31d5', false);
+    }
 
     public function test_cart_suggests_pairs_well_products_and_they_can_be_added(): void
     {

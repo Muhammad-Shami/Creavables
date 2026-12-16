@@ -114,6 +114,7 @@
                                     <i class="bi bi-whatsapp text-success"></i> Send my order confirmation and delivery updates on WhatsApp to the phone number above
                                 </label>
                             </div>
+                            @include('components.whatsapp-offers')
                         </div>
 
                     </div>

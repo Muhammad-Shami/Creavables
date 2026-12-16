@@ -7,7 +7,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
 
 class CakeDesignerController extends Controller
 {
@@ -16,12 +15,10 @@ class CakeDesignerController extends Controller
         return require app_path('Support/cake-designer.php');
     }
 
-    public function create(): View
+    // Choices with a fixed price, which can be ordered straight from the cart.
+    private function pricedKeys(array $choices): array
     {
-        return view('pages.cake-designer', [
-            'pageTitle' => 'Live Cake Designer',
-            'options' => $this->options(),
-        ]);
+        return array_keys(array_filter($choices, fn ($choice) => empty($choice['quote_only'])));
     }
 
     public function store(Request $request): RedirectResponse
@@ -30,9 +27,9 @@ class CakeDesignerController extends Controller
 
         $validated = $request->validate([
             'shape' => ['required', Rule::in(array_keys($options['shapes']))],
-            'size' => ['required', Rule::in(array_keys($options['sizes']))],
+            'size' => ['required', Rule::in($this->pricedKeys($options['sizes']))],
             'tiers' => ['required', Rule::in(array_map('strval', array_keys($options['tiers'])))],
-            'sponge' => ['required', Rule::in(array_keys($options['sponges']))],
+            'sponge' => ['required', Rule::in($this->pricedKeys($options['sponges']))],
             'frosting' => ['required', Rule::in(array_keys($options['frostings']))],
             'toppings' => ['nullable', 'array'],
             'toppings.*' => [Rule::in(array_keys($options['toppings']))],

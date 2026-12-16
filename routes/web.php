@@ -28,8 +28,8 @@ Route::get('/customize-cake', [CustomCakeController::class, 'create'])->name('cu
 Route::post('/customize-cake', [CustomCakeController::class, 'store'])->name('custom-cake.store');
 Route::get('/customize-cake/request/{token}', [CustomCakeController::class, 'track'])->name('custom-cake.track');
 
-// Live Cake Designer: build a cake with a live preview and add it straight to the cart.
-Route::get('/cake-designer', [CakeDesignerController::class, 'create'])->name('cake-designer.create');
+// The live designer is part of the Customize Cake page; this adds a designed cake to the cart.
+Route::redirect('/cake-designer', '/customize-cake');
 Route::post('/cake-designer', [CakeDesignerController::class, 'store'])->name('cake-designer.store');
 
 // Optional ID allows the product card to open the selected product.
@@ -228,4 +228,12 @@ Route::prefix('admin')
             ->name('custom-cake-requests.status');
         Route::post('/custom-cake-requests/{id}/confirm-order', [AdminCustomCakeRequests::class, 'confirmOrder'])
             ->name('custom-cake-requests.confirm');
+        Route::post('/custom-cake-requests/{id}/quote', [AdminCustomCakeRequests::class, 'sendQuote'])
+            ->name('custom-cake-requests.quote');
+        Route::get('/whatsapp-offers', [\App\Http\Controllers\Admin\WhatsAppOfferController::class, 'index'])
+            ->name('whatsapp-offers');
+        Route::post('/whatsapp-offers', [\App\Http\Controllers\Admin\WhatsAppOfferController::class, 'send'])
+            ->name('whatsapp-offers.send');
+        Route::delete('/whatsapp-offers/{id}', [\App\Http\Controllers\Admin\WhatsAppOfferController::class, 'destroy'])
+            ->name('whatsapp-offers.destroy');
     });

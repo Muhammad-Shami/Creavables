@@ -76,7 +76,7 @@
 
                                                 @if($product->image)
                                                     <img
-                                                        src="{{ str_starts_with($product->image, 'http') ? $product->image : \Illuminate\Support\Facades\Storage::disk('public')->url($product->image) }}"
+                                                        src="{{ \App\Models\Product::imageUrl($product->image) }}"
                                                         alt="{{ $product->name }}"
                                                         style="width: 75px; height: 65px; object-fit: cover; border-radius: 8px;"
                                                     >
@@ -186,12 +186,15 @@
                         <section class="pairs-well mt-5">
                             <span class="eyebrow">MAKE IT EXTRA SPECIAL</span>
                             <h2 class="h4">Pairs Well With</h2>
-                            <div class="row g-3 mt-1">
-                                @foreach($suggestions as $suggestion)
+                            <p class="text-muted small mb-0">Add the finishing touches to your order.</p>
+                            @foreach($suggestions->groupBy('group') as $group => $items)
+                            <h3 class="h6 mt-4 mb-0">{{ $group }}</h3>
+                            <div class="row g-3 mt-0">
+                                @foreach($items as $suggestion)
                                     <div class="col-6 col-md-3">
                                         <div class="pairs-well-card h-100">
                                             <a href="{{ route('product-details', $suggestion->product_id) }}">
-                                                <img src="{{ $suggestion->image ? (str_starts_with($suggestion->image, 'http') ? $suggestion->image : \Illuminate\Support\Facades\Storage::disk('public')->url($suggestion->image)) : 'https://placehold.co/300x220?text=Craveable' }}" alt="{{ $suggestion->name }}" loading="lazy">
+                                                <img src="{{ $suggestion->image ? (\App\Models\Product::imageUrl($suggestion->image)) : 'https://placehold.co/300x220?text=Craveable' }}" alt="{{ $suggestion->name }}" loading="lazy">
                                             </a>
                                             <div class="p-2">
                                                 <strong class="d-block small">{{ $suggestion->name }}</strong>
@@ -206,6 +209,7 @@
                                     </div>
                                 @endforeach
                             </div>
+                            @endforeach
                         </section>
                     @endif
 

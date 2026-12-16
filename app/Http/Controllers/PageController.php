@@ -344,9 +344,16 @@ class PageController extends Controller
             ->whereNotIn('category_id', DB::table('categories')->whereRaw('LOWER(category_name) = ?', ['ice cream'])->select('category_id'))
             // Products with size options need a choice on their own page.
             ->whereNotIn('product_id', DB::table('product_options')->where('is_available', true)->select('product_id'))
-            ->inRandomOrder()
-            ->limit(4)
+            ->orderBy('price')
+            ->orderBy('product_id')
             ->get();
+
+        // Show each category as its own group, with party add-ons first.
+        $names = DB::table('categories')->pluck('category_name', 'category_id');
+        foreach ($suggestions as $suggestion) {
+            $suggestion->group = $names[$suggestion->category_id] ?? 'More treats';
+        }
+        $suggestions = $suggestions->sortBy(fn ($item) => $item->group === 'Party Add-ons' ? 0 : 1)->values();
 
         // Add the category minimum (e.g. chocolates sold in sets) so checkout is not blocked.
         $minimums = ProductOrderRule::pluck('minimum_quantity', 'category_id');
@@ -569,6 +576,7 @@ class PageController extends Controller
             'quantities' => 'sometimes|array',
             'quantities.*' => 'required|integer|min:1|max:99',
             'whatsapp_opt_in' => 'nullable|boolean',
+            ...\App\Models\WhatsAppSubscriber::rules(),
         ]);
 
         $cart = $request->session()->get('cart', []);
@@ -689,6 +697,7 @@ class PageController extends Controller
         $request->session()->forget(['cart', 'cake_designs']);
         $request->session()->put('last_order_id', $orderId);
 
+        \App\Models\WhatsAppSubscriber::subscribeFrom($request);
         $whatsApp->sendOrderConfirmation(DB::table('orders')->where('order_id', $orderId)->first());
         $emails->sendOrderPlaced($orderId);
 

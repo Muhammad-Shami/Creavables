@@ -13,6 +13,8 @@ return [
         '2lb' => ['label' => '2 LB', 'price' => 3200, 'scale' => 0.86],
         '3lb' => ['label' => '3 LB', 'price' => 4500, 'scale' => 0.93],
         '4lb' => ['label' => '4 LB', 'price' => 5800, 'scale' => 1],
+        // "quote_only" choices have no fixed price: they can be requested but not added to the cart.
+        'other' => ['label' => 'Other / Discuss with team', 'price' => 0, 'scale' => 0.9, 'quote_only' => true],
     ],
     'tiers' => [
         '1' => ['label' => '1 Tier', 'price' => 0],
@@ -25,6 +27,8 @@ return [
         'red-velvet' => ['label' => 'Red Velvet', 'price' => 300, 'color' => '#A4243B'],
         'coffee' => ['label' => 'Coffee', 'price' => 200, 'color' => '#8B5E3C'],
         'butterscotch' => ['label' => 'Butterscotch', 'price' => 200, 'color' => '#D9A441'],
+        'fruit' => ['label' => 'Fruit', 'price' => 200, 'color' => '#F4A261'],
+        'other' => ['label' => 'Other / Discuss with team', 'price' => 0, 'color' => '#D8CFC8', 'quote_only' => true],
     ],
     'frostings' => [
         'vanilla-cream' => ['label' => 'Vanilla Cream', 'color' => '#FFF3D6'],

@@ -74,7 +74,7 @@
 
             @if ($product->image)
                 <div class="mt-2">
-                    <img src="{{ str_starts_with($product->image, 'http') ? $product->image : \Illuminate\Support\Facades\Storage::disk('public')->url($product->image) }}"
+                    <img src="{{ \App\Models\Product::imageUrl($product->image) }}"
                          alt="{{ $product->name }}"
                          width="100"
                          style="border-radius: 8px; object-fit: cover;">

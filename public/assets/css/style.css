@@ -1589,7 +1589,7 @@ a {
    PAIRS WELL WITH (CART)
    ===================================== */
 .pairs-well-card { overflow: hidden; border: 1px solid #f0e4dd; border-radius: 14px; background: var(--white); box-shadow: var(--shadow); }
-.pairs-well-card img { width: 100%; height: 110px; object-fit: cover; }
+.pairs-well-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 
 /* =====================================
    LIVE CAKE DESIGNER
@@ -1605,3 +1605,17 @@ a {
 @media (max-width: 991px) {
     .designer-preview-card { position: static; }
 }
+
+/* Live cake preview: spotlight, slice and a small animation on change. */
+.designer-preview { background: radial-gradient(circle at 50% 40%, #fff 0%, #fdf0e8 60%, #f6dfd6 100%); box-shadow: inset 0 0 30px rgba(90, 56, 37, .08); }
+.designer-preview #cakeTop { max-width: 360px; margin: 0 auto; }
+.designer-slice { margin-top: 8px; padding-top: 10px; border-top: 1px dashed #ead9cf; text-align: center; }
+.designer-slice svg { max-width: 220px; margin: 0 auto; }
+#cakeTop.is-updated { animation: cake-pop .35s ease; }
+@keyframes cake-pop { from { transform: scale(.96); opacity: .7; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #cakeTop.is-updated { animation: none; } }
+
+/* Separate dietary section on the shop page. */
+.dietary-section { margin-top: 56px; padding-top: 40px; border-top: 1px dashed #ead9cf; }
+.dietary-group + .dietary-group { margin-top: 40px; }
+.dietary-group h3 { margin-bottom: 4px; }

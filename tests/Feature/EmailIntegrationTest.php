@@ -190,6 +190,7 @@ class EmailIntegrationTest extends TestCase
         Mail::fake();
 
         $this->post(route('custom-cake.store'), [
+            'advance_agreed' => '1',
             'customer_name' => 'Hina',
             'phone' => '03001234567',
             'email' => 'hina@example.com',

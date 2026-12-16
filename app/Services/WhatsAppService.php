@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Sends order updates through the official WhatsApp Cloud API.
- * If the credentials are missing, nothing is sent and the order flow continues normally.
+ * Sends WhatsApp messages through Brevo using approved templates.
+ * If the settings are missing, nothing is sent and the website continues normally.
  */
 class WhatsAppService
 {
@@ -25,7 +25,8 @@ class WhatsAppService
 
     public function isConfigured(): bool
     {
-        return filled(config('services.whatsapp.token')) && filled(config('services.whatsapp.phone_number_id'));
+        return filled(config('services.whatsapp.api_key')) && filled(config('services.whatsapp.sender'))
+            && filled(config('services.whatsapp.update_template'));
     }
 
     public function sendOrderConfirmation(object $order): bool
@@ -37,53 +38,77 @@ class WhatsAppService
 
     public function sendStatusUpdate(object $order, string $status): bool
     {
-        return $this->sendOrderUpdate($order, self::STATUS_MESSAGES[$status] ?? "your order status is now {$status}.");
+        $message = self::STATUS_MESSAGES[$status] ?? "your order status is now {$status}.";
+        if ($status === 'Delivered') {
+            $message = 'your order has been delivered. Thank you for shopping with us!';
+        }
+
+        return $this->sendOrderUpdate($order, $message);
+    }
+
+    // Message about a custom cake request. $request is a CustomCakeRequest.
+    public function sendCakeUpdate(object $request, string $message): bool
+    {
+        if (empty($request->whatsapp_opt_in)) {
+            return false;
+        }
+
+        return $this->sendTemplate((string) $request->phone, config('services.whatsapp.update_template'), [
+            'NAME' => $request->customer_name,
+            'REFERENCE' => 'cake request #' . $request->request_id,
+            'MESSAGE' => $message,
+        ]);
+    }
+
+    // Offers, announcements and greetings, sent only to people who subscribed.
+    public function sendOffer(object $subscriber, string $message): bool
+    {
+        return $this->sendTemplate((string) $subscriber->phone, config('services.whatsapp.offer_template'), [
+            'NAME' => $subscriber->name,
+            'MESSAGE' => $message,
+        ]);
     }
 
     private function sendOrderUpdate(object $order, string $message): bool
     {
         // Only customers who opted in receive WhatsApp messages.
-        if (empty($order->whatsapp_opt_in) || !$this->isConfigured()) {
+        if (empty($order->whatsapp_opt_in)) {
             return false;
         }
 
-        $phone = $this->formatPhone((string) $order->phone);
-        if ($phone === '') {
+        return $this->sendTemplate((string) $order->phone, config('services.whatsapp.update_template'), [
+            'NAME' => $order->customer_name,
+            'REFERENCE' => 'order #' . $order->order_id,
+            'MESSAGE' => $message,
+        ]);
+    }
+
+    private function sendTemplate(string $phone, mixed $templateId, array $params): bool
+    {
+        $phone = $this->formatPhone($phone);
+        if (!$this->isConfigured() || blank($templateId) || $phone === '') {
             return false;
         }
-
-        $url = 'https://graph.facebook.com/' . config('services.whatsapp.api_version')
-            . '/' . config('services.whatsapp.phone_number_id') . '/messages';
 
         try {
-            $response = Http::withToken(config('services.whatsapp.token'))
+            $response = Http::withHeaders(['api-key' => config('services.whatsapp.api_key')])
+                ->acceptJson()
                 ->timeout(10)
-                ->post($url, [
-                    'messaging_product' => 'whatsapp',
-                    'to' => $phone,
-                    'type' => 'template',
-                    'template' => [
-                        'name' => config('services.whatsapp.template'),
-                        'language' => ['code' => config('services.whatsapp.language')],
-                        'components' => [[
-                            'type' => 'body',
-                            'parameters' => [
-                                ['type' => 'text', 'text' => $order->customer_name],
-                                ['type' => 'text', 'text' => '#' . $order->order_id],
-                                ['type' => 'text', 'text' => $message],
-                            ],
-                        ]],
-                    ],
+                ->post('https://api.brevo.com/v3/whatsapp/sendMessage', [
+                    'senderNumber' => preg_replace('/\D+/', '', (string) config('services.whatsapp.sender')),
+                    'contactNumbers' => [$phone],
+                    'templateId' => (int) $templateId,
+                    'params' => $params,
                 ]);
 
             if ($response->failed()) {
-                Log::warning('WhatsApp message failed', ['order_id' => $order->order_id, 'status' => $response->status()]);
+                Log::warning('WhatsApp message failed', ['status' => $response->status(), 'code' => $response->json('code')]);
                 return false;
             }
 
             return true;
         } catch (Throwable $e) {
-            Log::warning('WhatsApp message error', ['order_id' => $order->order_id, 'error' => $e->getMessage()]);
+            Log::warning('WhatsApp message error', ['error' => $e->getMessage()]);
             return false;
         }
     }
