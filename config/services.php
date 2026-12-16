@@ -17,4 +17,17 @@ return [
         'country_code' => env('WHATSAPP_DEFAULT_COUNTRY_CODE', '92'),
     ],
 
+    /*
+    | Brevo transactional email (https://www.brevo.com).
+    | Create an API key in Brevo > SMTP & API > API Keys, and verify the
+    | sender address in Brevo > Senders, Domains & Dedicated IPs.
+    */
+    'brevo' => [
+        'api_key' => env('BREVO_API_KEY'),
+        'sender_email' => env('BREVO_SENDER_EMAIL'),
+        'sender_name' => env('BREVO_SENDER_NAME', env('APP_NAME', 'Craveable')),
+        'admin_email' => env('BREVO_ADMIN_EMAIL'),
+        'low_stock_threshold' => (int) env('LOW_STOCK_THRESHOLD', 5),
+    ],
+
 ];

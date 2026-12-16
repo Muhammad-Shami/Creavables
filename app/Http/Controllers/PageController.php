@@ -11,7 +11,7 @@ use App\Models\DietaryTag;
 use App\Models\Order;
 use App\Models\OrderStatusUpdate;
 use App\Models\ProductReview;
-use App\Services\EmailService;
+use App\Services\EmailNotifications;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
@@ -236,11 +236,13 @@ class PageController extends Controller
 
         $reviews = ProductReview::with('user')
             ->where('product_id', $id)
+            ->where('status', 'approved')
             ->latest()
             ->get();
 
         // Only customers with a delivered order of this product may review it, once.
-        $hasReviewed = Auth::check() && $reviews->contains('user_id', Auth::id());
+        $hasReviewed = Auth::check() && ProductReview::where('product_id', $id)->where('user_id', Auth::id())->exists();
+        $reviewPending = $hasReviewed && ProductReview::where('product_id', $id)->where('user_id', Auth::id())->where('status', 'pending')->exists();
         $canReview = Auth::check()
             && Auth::user()->isCustomer()
             && !$hasReviewed
@@ -253,6 +255,7 @@ class PageController extends Controller
             'averageRating' => round((float) $reviews->avg('rating'), 1),
             'canReview' => $canReview,
             'hasReviewed' => $hasReviewed,
+            'reviewPending' => $reviewPending,
         ]);
     }
 
@@ -266,7 +269,7 @@ class PageController extends Controller
             ->exists();
     }
 
-    public function storeProductReview(Request $request, int $id): RedirectResponse
+    public function storeProductReview(Request $request, int $id, EmailNotifications $emails): RedirectResponse
     {
         $product = Product::findOrFail($id);
 
@@ -297,16 +300,19 @@ class PageController extends Controller
             $photos[] = $photo->store('product-reviews', 'public');
         }
 
-        ProductReview::create([
+        $review = ProductReview::create([
             'product_id' => $id,
             'user_id' => Auth::id(),
             'rating' => $validated['rating'],
             'review' => $validated['review'],
             'photos' => $photos ?: null,
+            'status' => 'pending',
         ]);
 
+        $emails->adminNewReview($review);
+
         return redirect()->route('product-details', $id)
-            ->with('success', 'Thank you! Your review has been published.');
+            ->with('success', 'Thank you! Your review has been submitted and will appear once it is approved.');
     }
 
     public function cart(Request $request): View
@@ -556,7 +562,7 @@ class PageController extends Controller
         ]);
     }
 
-    public function placeOrder(Request $request, WhatsAppService $whatsApp, EmailService $emails): RedirectResponse
+    public function placeOrder(Request $request, WhatsAppService $whatsApp, EmailNotifications $emails): RedirectResponse
     {
         $validated = $request->validate([
             'customer_name' => 'required|string|max:120',
@@ -612,8 +618,10 @@ class PageController extends Controller
                 ->with('error', implode(' ', $minimumErrors));
         }
 
+        $previousStock = [];
+
         try {
-            $orderId = DB::transaction(function () use ($validated, $products, $cart) {
+            $orderId = DB::transaction(function () use ($validated, $products, $cart, &$previousStock) {
             // Designed cakes are made to order, so only normal products use stock.
             $quantitiesByProduct = $products->filter(fn ($line) => !$line->design_key)->groupBy('product_id')->map(fn ($lines) => $lines->sum(fn ($line) => (int) $cart[$line->line_key]));
             $lockedProducts = DB::table('products')->whereIn('product_id', $quantitiesByProduct->keys())->lockForUpdate()->get()->keyBy('product_id');
@@ -622,6 +630,7 @@ class PageController extends Controller
                 if (!$current || $current->availability_status === 'coming_soon' || (int) $current->stock < $quantity) {
                     throw new \DomainException('Product availability changed. Please review your cart and try again.');
                 }
+                $previousStock[$productId] = (int) $current->stock;
             }
 
             $optionIds = $products->pluck('option_id')->filter()->unique();
@@ -647,13 +656,14 @@ class PageController extends Controller
                 'user_id' => Auth::id(),
                 'customer_name' => $validated['customer_name'],
                 'phone' => $validated['phone'],
-                'email' => $validated['email'] ?? null,
+                'email' => $validated['email'] ?? Auth::user()?->email,
                 'address' => $validated['address'],
                 'city' => $validated['city'] ?? null,
                 'instructions' => $validated['instructions'] ?? null,
                 'total' => $orderTotal,
                 'stock_deducted' => true,
                 'payment_method' => $validated['payment_method'],
+                'payment_status' => 'Unpaid',
                 'status' => 'Pending',
                 'order_date' => now(),
                 'whatsapp_opt_in' => (bool) ($validated['whatsapp_opt_in'] ?? false),
@@ -690,7 +700,9 @@ class PageController extends Controller
         $request->session()->put('last_order_id', $orderId);
 
         $whatsApp->sendOrderConfirmation(DB::table('orders')->where('order_id', $orderId)->first());
-        $emails->sendOrderPlaced($orderId);
+        $emails->orderPlaced($orderId);
+        $emails->adminNewOrder($orderId);
+        $emails->checkLowStock($previousStock);
 
         return redirect()->route('order-confirmation')
             ->with('success', 'Your order has been placed successfully!')
@@ -755,7 +767,7 @@ class PageController extends Controller
         return $this->page('pages.contact', 'Contact Us');
     }
 
-    public function sendContact(Request $request, EmailService $emails): RedirectResponse
+    public function sendContact(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => 'required|string|max:120',
@@ -764,9 +776,7 @@ class PageController extends Controller
             'message' => 'required|string',
         ]);
 
-        $contact = ContactMessage::create($validated + ['created_at' => now()]);
-
-        $emails->sendContactReceived($contact);
+        ContactMessage::create($validated + ['created_at' => now()]);
 
         return redirect()->route('contact')
             ->with('success', 'Your message has been sent successfully!');

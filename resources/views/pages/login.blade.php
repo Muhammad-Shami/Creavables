@@ -97,8 +97,8 @@
                     </label>
                 </div>
 
-                <a href="{{ route('contact') }}" class="text-link small">
-                    Need help?
+                <a href="{{ route('password.request') }}" class="text-link small">
+                    Forgot password?
                 </a>
             </div>
 

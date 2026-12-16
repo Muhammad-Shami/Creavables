@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CustomCakeRequest;
 use App\Models\OrderStatusUpdate;
-use App\Services\EmailService;
+use App\Services\EmailNotifications;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +67,7 @@ class CustomCakeRequestController extends Controller
         return back()->with('success', 'Request updated successfully.');
     }
 
-    public function confirmOrder(Request $request, int $id, EmailService $emails): RedirectResponse
+    public function confirmOrder(Request $request, int $id, EmailNotifications $emails): RedirectResponse
     {
         $validated = $request->validate([
             'final_price' => 'required|numeric|min:1|max:9999999',
@@ -111,6 +111,7 @@ class CustomCakeRequestController extends Controller
                 'instructions' => $instructions,
                 'total' => $validated['final_price'],
                 'payment_method' => 'Manual Advance + Balance Due',
+                'payment_status' => (float) $validated['advance_amount'] >= (float) $validated['final_price'] ? 'Paid' : 'Unpaid',
                 'status' => 'Confirmed',
                 'order_date' => now(),
             ], 'order_id');
@@ -139,7 +140,11 @@ class CustomCakeRequestController extends Controller
             return back()->with('error', $exception->getMessage());
         }
 
-        $emails->sendOrderPlaced($orderId, false);
+        $emails->customCakeRequestApproved(CustomCakeRequest::findOrFail($id), $orderId);
+
+        if ((float) $validated['advance_amount'] > 0) {
+            $emails->adminPaymentReceived($orderId, (float) $validated['advance_amount'], 'Advance payment for customized cake order.');
+        }
 
         return redirect()->route('admin.order-details', $orderId)
             ->with('success', 'Customized cake order confirmed and added to the existing Orders system.');

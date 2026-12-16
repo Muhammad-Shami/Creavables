@@ -173,6 +173,11 @@ class StoreFeaturesTest extends TestCase
         $this->actingAs($user)->post(route('product-reviews.store', $productId), $review)->assertSessionHas('error');
         $this->assertSame(1, ProductReview::count());
 
+        $this->assertSame('pending', $saved->status);
+        $this->get(route('product-details', $productId))->assertDontSee('Absolutely delicious cake!');
+
+        $this->actingAs($this->user('admin'))->post(route('admin.reviews.approve', $saved->review_id))->assertSessionHas('success');
+
         $this->get(route('product-details', $productId))->assertSee('Absolutely delicious cake!')->assertSee('5.0');
     }
 

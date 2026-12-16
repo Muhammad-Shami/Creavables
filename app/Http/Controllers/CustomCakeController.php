@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CustomCakeRequest;
 use App\Models\Order;
-use App\Services\EmailService;
+use App\Services\EmailNotifications;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +18,7 @@ class CustomCakeController extends Controller
         return view('pages.custom-cake', ['pageTitle' => 'Customize Your Cake']);
     }
 
-    public function store(Request $request, EmailService $emails): RedirectResponse
+    public function store(Request $request, EmailNotifications $emails): RedirectResponse
     {
         $validated = $request->validate([
             'customer_name' => 'required|string|max:120',
@@ -46,7 +46,8 @@ class CustomCakeController extends Controller
 
         $customRequest = CustomCakeRequest::create($validated);
 
-        $emails->sendCustomCakeRequestReceived($customRequest);
+        $emails->customCakeRequestReceived($customRequest);
+        $emails->adminNewCustomCakeRequest($customRequest);
 
         return redirect()->route('custom-cake.track', $customRequest->token)
             ->with('success', 'Your customization request has been received. Our team will contact you to discuss the design, price and advance payment.');
