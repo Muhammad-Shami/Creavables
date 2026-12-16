@@ -10,7 +10,7 @@ class ProductReview extends Model
     protected $table = 'product_reviews';
     protected $primaryKey = 'review_id';
 
-    protected $fillable = ['product_id', 'user_id', 'rating', 'review', 'photos'];
+    protected $fillable = ['product_id', 'user_id', 'rating', 'review', 'photos', 'status'];
 
     protected $casts = [
         'photos' => 'array',

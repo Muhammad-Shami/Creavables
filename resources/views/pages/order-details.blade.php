@@ -67,6 +67,9 @@
                                         @if($item->option_name)<small class="text-muted">{{ $item->option_name }}</small>@endif
                                     </div>
                                     @if($item->custom_details)<small class="d-block text-muted mt-1">{{ $item->custom_details }}</small>@endif
+                                    @if($order->status === 'Delivered' && $item->product_name)
+                                        <a href="{{ route('product-details', $item->product_id) }}#reviews" class="text-link small d-inline-block mt-1"><i class="bi bi-star me-1"></i>Write a review</a>
+                                    @endif
                                 </td>
 
                                 <td>
@@ -119,9 +122,14 @@
                 {{ $order->instructions ?: 'None' }}
             </p>
 
-            <p class="mb-0">
+            <p>
                 <strong>Payment Method:</strong>
                 {{ $order->payment_method }}
+            </p>
+
+            <p class="mb-0">
+                <strong>Payment Status:</strong>
+                {{ $order->payment_status ?? 'Unpaid' }}
             </p>
         </div>
 

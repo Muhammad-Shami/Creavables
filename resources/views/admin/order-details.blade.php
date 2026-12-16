@@ -37,6 +37,11 @@
             <p>{{ $order->payment_method }}</p>
         </div>
 
+        <div class="col-md-6">
+            <strong>Email:</strong>
+            <p>{{ $order->email ?: 'Not provided' }}</p>
+        </div>
+
         <div class="col-12">
             <strong>Address:</strong>
             <p>{{ $order->address }}</p>
@@ -117,6 +122,43 @@
     </div>
 @endif
 
+{{-- Payment status for regular orders --}}
+@if (!$order->custom_cake_request_id)
+    @php($paymentStatus = $order->payment_status ?? 'Unpaid')
+    <div class="admin-panel mb-4">
+        <h5 class="mb-3">Payment</h5>
+
+        <p class="mb-3">
+            <strong>Payment Status:</strong>
+            <span class="badge {{ $paymentStatus === 'Paid' ? 'bg-success' : ($paymentStatus === 'Failed' ? 'bg-danger' : 'bg-warning text-dark') }}">{{ $paymentStatus }}</span>
+            <span class="text-muted small ms-2">Rs. {{ number_format($order->total, 2) }} · {{ $order->payment_method }}</span>
+        </p>
+
+        @if ($order->status !== 'Cancelled' && $paymentStatus !== 'Paid')
+            <form action="{{ route('admin.update-payment-status', $order->order_id) }}" method="POST" class="row g-2 align-items-end">
+                @csrf
+                <div class="col-md-6">
+                    <label class="form-label small" for="payment_note">Note for the customer <span class="text-muted">(optional)</span></label>
+                    <input id="payment_note" type="text" name="payment_note" class="form-control" maxlength="500" placeholder="e.g. Cash collected by rider">
+                </div>
+                <div class="col-md-6 d-flex gap-2">
+                    <button type="submit" name="payment_status" value="Paid" class="btn btn-primary-custom"
+                            onclick="return confirm('Mark Rs. {{ number_format($order->total, 2) }} as received? The customer and admin will be emailed.');">
+                        <i class="bi bi-check-circle me-1"></i> Mark as Paid
+                    </button>
+                    @if ($paymentStatus !== 'Failed')
+                        <button type="submit" name="payment_status" value="Failed" class="btn btn-outline-danger"
+                                onclick="return confirm('Mark this payment as failed? The customer will be emailed.');">
+                            Mark as Failed
+                        </button>
+                    @endif
+                </div>
+            </form>
+            <small class="text-muted d-block mt-2">Marking a payment emails the customer (Payment Successful / Payment Failed).</small>
+        @endif
+    </div>
+@endif
+
 {{-- Update Order Status --}}
 <div class="admin-panel mb-4">
     <h5 class="mb-3">Update Order Status</h5>
@@ -153,7 +195,16 @@
         </div>
     </form>
 
-    <p class="small text-muted mt-3 mb-2">
+    <p class="small text-muted mt-3 mb-1">
+        <i class="bi bi-envelope"></i>
+        @if ($order->email || $order->user_id)
+            Confirmed, Out for Delivery, Delivered and Cancelled send the customer an email.
+        @else
+            No email address on this order, so status emails can't be sent.
+        @endif
+    </p>
+
+    <p class="small text-muted mb-2">
         <i class="bi bi-whatsapp"></i>
         @if(!$order->whatsapp_opt_in)
             The customer did not opt in to WhatsApp updates.

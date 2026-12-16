@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CustomCakeRequest;
 use App\Models\Order;
 use App\Models\WhatsAppSubscriber;
-use App\Services\EmailService;
+use App\Services\EmailNotifications;
 use App\Services\WhatsAppService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +25,7 @@ class CustomCakeController extends Controller
         ]);
     }
 
-    public function store(Request $request, EmailService $emails, WhatsAppService $whatsApp): RedirectResponse
+    public function store(Request $request, EmailNotifications $emails, WhatsAppService $whatsApp): RedirectResponse
     {
         $input = $request->all();
         $choices = '';
@@ -92,7 +92,8 @@ class CustomCakeController extends Controller
 
         $customRequest = CustomCakeRequest::create($validated);
 
-        $emails->sendCustomCakeRequestReceived($customRequest);
+        $emails->customCakeRequestReceived($customRequest);
+        $emails->adminNewCustomCakeRequest($customRequest);
 
         if ($request->boolean('whatsapp_opt_in')) {
             rescue(fn () => $customRequest->forceFill(['whatsapp_opt_in' => true])->save());

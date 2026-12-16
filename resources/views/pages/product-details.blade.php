@@ -210,6 +210,8 @@
                         <button type="submit" class="btn btn-primary-custom mt-3">Submit Review</button>
                     </form>
                 </div>
+            @elseif($reviewPending ?? false)
+                <p class="text-muted small"><i class="bi bi-hourglass-split"></i> Thanks! Your review is waiting for approval and will appear here soon.</p>
             @elseif(!$hasReviewed)
                 <p class="text-muted small">Only customers who have received this product can leave a review.</p>
             @endif

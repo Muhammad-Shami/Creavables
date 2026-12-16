@@ -15,7 +15,7 @@ use App\Models\DietaryTag;
 use App\Models\Order;
 use App\Models\OrderStatusUpdate;
 use App\Models\Product;
-use App\Services\EmailService;
+use App\Services\EmailNotifications;
 use App\Services\WhatsAppService;
 use Throwable;
 
@@ -303,7 +303,7 @@ public function addProduct(): View
         ]);
     }
 
-    public function updateProduct(Request $request, int $id): RedirectResponse
+    public function updateProduct(Request $request, int $id, EmailNotifications $emails): RedirectResponse
     {
         $product = DB::table('products')
             ->where('product_id', $id)
@@ -357,6 +357,8 @@ public function addProduct(): View
         if ($request->hasFile('image') && $product->image) {
             Storage::disk('public')->delete($product->image);
         }
+
+        $emails->checkLowStock([$id => (int) $product->stock]);
 
         return redirect()
             ->route('admin.products')
@@ -471,7 +473,7 @@ public function addProduct(): View
         Request $request,
         int $id,
         WhatsAppService $whatsApp,
-        EmailService $emails
+        EmailNotifications $emails
     ): RedirectResponse {
         $validated = $request->validate([
             'status' => [
@@ -530,7 +532,7 @@ public function addProduct(): View
 
         if ($statusChanged) {
             $whatsApp->sendStatusUpdate(DB::table('orders')->where('order_id', $id)->first(), $validated['status']);
-            $emails->sendStatusUpdate($id, $validated['status']);
+            $emails->orderStatusChanged($id, $validated['status']);
         }
 
         return redirect()
@@ -538,9 +540,9 @@ public function addProduct(): View
             ->with('success', 'Order status updated successfully!');
     }
 
-    public function markBalanceAsPaid(int $id): RedirectResponse
+    public function markBalanceAsPaid(int $id, EmailNotifications $emails): RedirectResponse
     {
-        DB::transaction(function () use ($id) {
+        $balancePaid = DB::transaction(function () use ($id) {
             $customRequest = DB::table('custom_cake_requests')
                 ->where('order_id', $id)
                 ->lockForUpdate()
@@ -555,7 +557,7 @@ public function addProduct(): View
             }
 
             if ($customRequest->balance_received) {
-                return;
+                return null;
             }
 
             DB::table('custom_cake_requests')
@@ -564,7 +566,18 @@ public function addProduct(): View
                     'balance_received' => true,
                     'updated_at' => now(),
                 ]);
+
+            DB::table('orders')->where('order_id', $id)->update(['payment_status' => 'Paid']);
+
+            $total = (float) DB::table('orders')->where('order_id', $id)->value('total');
+
+            return max(0, $total - (float) $customRequest->advance_amount);
         });
+
+        if ($balancePaid !== null) {
+            $emails->paymentSuccessful($id, $balancePaid, 'Remaining balance received. Your order is now fully paid.');
+            $emails->adminPaymentReceived($id, $balancePaid, 'Remaining balance for customized cake order.');
+        }
 
         return redirect()
             ->route('admin.order-details', $id)
@@ -572,6 +585,40 @@ public function addProduct(): View
                 'success',
                 'Remaining balance marked as received. Payment completed!'
             );
+    }
+
+    public function updatePaymentStatus(Request $request, int $id, EmailNotifications $emails): RedirectResponse
+    {
+        $validated = $request->validate([
+            'payment_status' => ['required', 'in:Paid,Failed'],
+            'payment_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $order = DB::table('orders')->where('order_id', $id)->first();
+        if (!$order) {
+            abort(404);
+        }
+
+        if (($order->payment_status ?? 'Unpaid') === $validated['payment_status']) {
+            return back()->with('info', 'Payment is already marked as ' . $validated['payment_status'] . '.');
+        }
+
+        if ($order->status === 'Cancelled') {
+            return back()->with('error', 'Payment cannot be updated for a cancelled order.');
+        }
+
+        DB::table('orders')->where('order_id', $id)->update(['payment_status' => $validated['payment_status']]);
+
+        if ($validated['payment_status'] === 'Paid') {
+            $emails->paymentSuccessful($id, (float) $order->total, $validated['payment_note'] ?? null);
+            $emails->adminPaymentReceived($id, (float) $order->total, $validated['payment_note'] ?? null);
+
+            return back()->with('success', 'Payment marked as received.');
+        }
+
+        $emails->paymentFailed($id, $validated['payment_note'] ?? null);
+
+        return back()->with('success', 'Payment marked as failed.');
     }
 
     public function customers(): View

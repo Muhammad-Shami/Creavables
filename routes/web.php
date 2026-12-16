@@ -3,11 +3,13 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\Auth\CustomerAuthController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Admin\AdminPageController as Admin;
 use App\Http\Controllers\Admin\AdminCategoryController;
 use App\Http\Controllers\Admin\AdminContactMessageController;
 use App\Http\Controllers\Admin\AdminCustomerController;
 use App\Http\Controllers\Admin\AdminDietaryTagController;
+use App\Http\Controllers\Admin\AdminReviewController;
 use App\Http\Controllers\Admin\CustomCakeRequestController as AdminCustomCakeRequests;
 use App\Http\Controllers\CustomCakeController;
 use App\Http\Controllers\CakeDesignerController;
@@ -77,6 +79,18 @@ Route::get('/register', [CustomerAuthController::class, 'showRegister'])
 
 Route::post('/register', [CustomerAuthController::class, 'register'])
     ->name('register.store');
+
+Route::get('/forgot-password', [PasswordResetController::class, 'showForgot'])
+    ->name('password.request');
+
+Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])
+    ->name('password.email');
+
+Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])
+    ->name('password.reset');
+
+Route::post('/reset-password', [PasswordResetController::class, 'reset'])
+    ->name('password.update');
 
 /*
 |--------------------------------------------------------------------------
@@ -184,6 +198,16 @@ Route::prefix('admin')
 
         Route::post('/orders/{id}/mark-balance-paid', [Admin::class, 'markBalanceAsPaid'])
             ->name('mark-balance-paid');
+
+        Route::post('/orders/{id}/payment-status', [Admin::class, 'updatePaymentStatus'])
+            ->name('update-payment-status');
+
+        Route::get('/reviews', [AdminReviewController::class, 'index'])
+            ->name('reviews.index');
+        Route::post('/reviews/{id}/approve', [AdminReviewController::class, 'approve'])
+            ->name('reviews.approve');
+        Route::delete('/reviews/{id}', [AdminReviewController::class, 'destroy'])
+            ->name('reviews.destroy');
 
         Route::get('/customers', [AdminCustomerController::class, 'index'])
             ->name('customers');

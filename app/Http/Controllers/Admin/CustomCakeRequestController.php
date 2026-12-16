@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CustomCakeRequest;
 use App\Models\OrderStatusUpdate;
-use App\Services\EmailService;
+use App\Services\EmailNotifications;
 use App\Services\WhatsAppService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -95,7 +95,7 @@ class CustomCakeRequestController extends Controller
             : 'Price saved, but no WhatsApp message was sent. Check the customer opted in and Brevo is set up.');
     }
 
-    public function confirmOrder(Request $request, int $id, EmailService $emails, WhatsAppService $whatsApp): RedirectResponse
+    public function confirmOrder(Request $request, int $id, EmailNotifications $emails, WhatsAppService $whatsApp): RedirectResponse
     {
         $minimumAdvance = round((float) $request->input('final_price') * CustomCakeRequest::ADVANCE_PERCENT / 100, 2);
 
@@ -142,6 +142,7 @@ class CustomCakeRequestController extends Controller
                 'instructions' => $instructions,
                 'total' => $validated['final_price'],
                 'payment_method' => 'Manual Advance + Balance Due',
+                'payment_status' => (float) $validated['advance_amount'] >= (float) $validated['final_price'] ? 'Paid' : 'Unpaid',
                 'status' => 'Confirmed',
                 'order_date' => now(),
                 'whatsapp_opt_in' => (bool) $customRequest->whatsapp_opt_in,
@@ -171,7 +172,12 @@ class CustomCakeRequestController extends Controller
             return back()->with('error', $exception->getMessage());
         }
 
-        $emails->sendOrderPlaced($orderId, false);
+        $emails->customCakeRequestApproved(CustomCakeRequest::findOrFail($id), $orderId);
+
+        if ((float) $validated['advance_amount'] > 0) {
+            $emails->adminPaymentReceived($orderId, (float) $validated['advance_amount'], 'Advance payment for customized cake order.');
+        }
+
         $whatsApp->sendCakeUpdate(CustomCakeRequest::findOrFail($id), 'we have received your advance payment of Rs. '
             . number_format((float) $validated['advance_amount']) . ". Your order #{$orderId} is confirmed.");
 

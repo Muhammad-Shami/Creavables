@@ -54,22 +54,30 @@ The schema is supplied as Laravel migrations under `database/migrations`. It cov
 
 Each product has its own availability setting (`Available` or `Coming Soon`) and a separate stock quantity. New sample products get demo stock so the local catalogue can be tried; review and update stock in Admin before using seeded products for real sales. Products already in a database receive a stock value of zero if they did not have one, so enter the real inventory in Admin before accepting orders.
 
-## Email (Mailtrap sandbox)
+## Email (Brevo)
 
-The site sends these emails through `app/Services/EmailService.php`:
+All emails are sent through the [Brevo](https://www.brevo.com) transactional API by `app/Services/BrevoMailer.php`. Every email is defined in `app/Services/EmailNotifications.php`, and the templates live in `resources/views/emails`.
 
-- Customer: welcome email after registration, order confirmation, order status changes, contact-form acknowledgement, custom cake request received, custom cake order confirmed
-- Admin (`MAIL_ADMIN_ADDRESS`): new order, new contact message (reply goes straight to the customer), new custom cake request
-- Admin can reply to a contact message by email from **Admin > Contact Messages > (message) > Reply by Email**
+Customer emails: welcome, email verification, login alert (new device), forgot password, order placed, order confirmed, payment successful, payment failed, order shipped (Out for Delivery), order delivered, order cancelled, review approved, custom cake request received, custom cake request approved.
 
-In development every email goes to the [Mailtrap Email Sandbox](https://mailtrap.io), so nothing reaches real inboxes:
+Admin emails (sent to `BREVO_ADMIN_EMAIL`, or the first admin account if empty): new customer registration, new order received, payment received, low stock alert, new review submitted, new custom cake request. Admins can also reply to contact messages by email.
 
-1. Create a free Mailtrap account, open **Email Testing > Inboxes**, pick your inbox and open **SMTP Settings**.
-2. Copy the username and password into `MAIL_USERNAME` and `MAIL_PASSWORD` in `.env` (host `sandbox.smtp.mailtrap.io`, port `2525` are already set).
-3. Run `php artisan config:clear`, then `php artisan migrate` (adds the optional `email` column to `orders`).
-4. Run `php artisan app:test-email` and check the Mailtrap inbox.
+Setup:
 
-Set `MAIL_MAILER=log` to write emails to `storage/logs/laravel.log` instead. If sending fails, the order/registration/message is still saved and the error is written to the log.
+1. In Brevo, create an API key (**SMTP & API > API Keys**) and verify a sender address (**Senders, Domains & Dedicated IPs**).
+2. Fill in `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` and `BREVO_ADMIN_EMAIL` in `.env`. `LOW_STOCK_THRESHOLD` (default 5) sets when low stock alerts are sent.
+3. Run `php artisan config:clear`, then `php artisan migrate` (adds order email/payment status, review approval, password resets and login devices).
+4. Run `php artisan app:test-email you@example.com` to check that Brevo is working.
+
+If Brevo is not configured or a send fails, the order/registration/action still completes and the reason is written to `storage/logs/laravel.log`.
+
+Where emails are triggered:
+
+- Order status changes in **Admin > Orders**: Confirmed, Out for Delivery (shipped), Delivered and Cancelled each email the customer.
+- **Admin > Orders > (order) > Payment**: mark a payment as received or failed.
+- Product reviews now wait for approval in **Admin > Reviews**; the customer is emailed when their review goes live.
+- Customers can reset their password from **Login > Forgot password?**.
+- Email verification is ready to send but not wired into login yet. The sign-in flow should build a signed verification link and call `app(\App\Services\EmailNotifications::class)->verifyEmail($user, $url)` (an optional code and expiry in minutes can be passed too).
 
 ## Validation
 

@@ -84,7 +84,7 @@
                                     <span class="status-pill">Pending</span>
                                 @endif
                             @else
-                                —
+                                <span class="status-pill">{{ $order->payment_status ?? 'Unpaid' }}</span>
                             @endif
                         </td>
 

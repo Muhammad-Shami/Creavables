@@ -4,7 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Services\EmailService;
+use App\Services\EmailNotifications;
+use App\Services\LoginDeviceTracker;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,7 +35,7 @@ class CustomerAuthController extends Controller
     /**
      * Handle a customer login request.
      */
-    public function login(Request $request): RedirectResponse
+    public function login(Request $request, LoginDeviceTracker $devices): RedirectResponse
     {
         $request->validate([
             'email' => ['required', 'string', 'email'],
@@ -82,6 +83,8 @@ class CustomerAuthController extends Controller
 
         $request->session()->regenerate();
 
+        $devices->handleLogin($user, $request);
+
         return redirect()->intended(route('my-account'))
             ->with('success', "Welcome back, {$user->name}!");
     }
@@ -105,7 +108,7 @@ class CustomerAuthController extends Controller
     /**
      * Handle a customer registration request.
      */
-    public function register(Request $request, EmailService $emails): RedirectResponse
+    public function register(Request $request, EmailNotifications $emails, LoginDeviceTracker $devices): RedirectResponse
     {
         $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -128,11 +131,13 @@ class CustomerAuthController extends Controller
             'role' => 'customer',
         ]);
 
-        $emails->sendWelcome($user);
-
         Auth::login($user);
 
         $request->session()->regenerate();
+
+        $devices->remember($user, $request);
+        $emails->welcome($user);
+        $emails->adminNewCustomer($user);
 
         return redirect()->route('my-account')
             ->with('success', "Welcome to Craveable, {$user->name}! Your account has been created successfully.");
