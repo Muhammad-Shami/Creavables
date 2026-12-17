@@ -573,7 +573,7 @@ class PageController extends Controller
     {
         $validated = $request->validate([
             'customer_name' => 'required|string|max:120',
-            'phone' => 'required|string|max:30',
+            'phone' => ['required', 'string', 'max:30', 'regex:/^(\+92|0)[ -]?3\d{2}[ -]?\d{7}$/'],
             'email' => 'nullable|email|max:150',
             'address' => 'required|string',
             'city' => 'nullable|string|max:100',
@@ -583,6 +583,8 @@ class PageController extends Controller
             'quantities.*' => 'required|integer|min:1|max:99',
             'whatsapp_opt_in' => 'nullable|boolean',
             ...\App\Models\WhatsAppSubscriber::rules(),
+        ], [
+            'phone.regex' => 'Enter a Pakistani mobile number: +92 followed by 10 digits (+923001234567) or 11 digits starting with 03 (03001234567).',
         ]);
 
         $cart = $request->session()->get('cart', []);

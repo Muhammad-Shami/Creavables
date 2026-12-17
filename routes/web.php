@@ -74,6 +74,12 @@ Route::get('/login', [CustomerAuthController::class, 'showLogin'])
 Route::post('/login', [CustomerAuthController::class, 'login'])
     ->name('login.authenticate');
 
+Route::controller(\App\Http\Controllers\Auth\EmailVerificationController::class)->group(function () {
+    Route::get('/verify-email', 'notice')->name('verification.notice');
+    Route::post('/verify-email/resend', 'resend')->middleware('throttle:6,1')->name('verification.send');
+    Route::get('/verify-email/{id}/{hash}', 'verify')->middleware('throttle:12,1')->name('verification.verify');
+});
+
 Route::get('/register', [CustomerAuthController::class, 'showRegister'])
     ->name('register');
 

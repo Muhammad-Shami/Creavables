@@ -59,7 +59,9 @@
                                 required
                                 maxlength="30"
                                 placeholder="+92 3XX XXXXXXX"
+                                pattern="(\+92|0)[ \-]?3[0-9]{2}[ \-]?[0-9]{7}" title="Enter a Pakistani mobile number: +92 followed by 10 digits (+923001234567) or 11 digits starting with 03 (03001234567)."
                             >
+                            <div class="invalid-feedback">Enter a Pakistani mobile number: +92 followed by 10 digits (+923001234567) or 11 digits starting with 03 (03001234567).</div>
                         </div>
 
                         <div class="col-md-6">

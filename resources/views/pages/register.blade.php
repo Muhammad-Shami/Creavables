@@ -72,6 +72,7 @@
                     placeholder="you@example.com"
                     autocomplete="email"
                 >
+                <div class="invalid-feedback text-start">Please enter a valid email address, like name@example.com.</div>
             </div>
 
             <div class="mb-3">

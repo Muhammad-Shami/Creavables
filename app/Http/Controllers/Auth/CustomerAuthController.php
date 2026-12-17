@@ -41,6 +41,8 @@ class CustomerAuthController extends Controller
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
             'remember' => ['nullable', 'boolean'],
+        ], [
+            'email.email' => 'Please enter a valid email address, like name@example.com.',
         ]);
 
         $throttleKey = 'customer_login|'
@@ -66,7 +68,9 @@ class CustomerAuthController extends Controller
 
             return back()
                 ->withInput($request->only('email', 'remember'))
-                ->with('error', 'The provided credentials do not match our records.');
+                ->with('error', $user
+                    ? 'The password is incorrect. Please try again or use Forgot password.'
+                    : 'No account found with this email address. Please check the spelling or create an account.');
         }
 
         if (!$user->isCustomer()) {
@@ -78,6 +82,11 @@ class CustomerAuthController extends Controller
         }
 
         RateLimiter::clear($throttleKey);
+
+        // The password is correct, but the email address still has to be proven once.
+        if (EmailVerificationController::isRequired($user)) {
+            return EmailVerificationController::start($user, $request);
+        }
 
         Auth::login($user, $request->boolean('remember'));
 
@@ -112,10 +121,17 @@ class CustomerAuthController extends Controller
     {
         $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'string', 'email', 'max:150', 'unique:users,email'],
+            'email' => ['required', 'string', 'email:rfc,filter', 'max:150', 'unique:users,email', function (string $attribute, mixed $value, \Closure $fail) {
+                $domain = Str::afterLast((string) $value, '@');
+                // Skipped in tests, which run without internet.
+                if (!app()->runningUnitTests() && !checkdnsrr($domain, 'MX') && !checkdnsrr($domain, 'A')) {
+                    $fail('This email domain does not exist. Please check the spelling.');
+                }
+            }],
             'phone' => ['nullable', 'string', 'max:30'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
+            'email.email' => 'Please enter a valid email address, like name@example.com.',
             'email.unique' => 'An account with this email address already exists. Please login instead.',
             'password.confirmed' => 'The password confirmation does not match.',
             'password.min' => 'The password must be at least 8 characters long.',
@@ -131,13 +147,20 @@ class CustomerAuthController extends Controller
             'role' => 'customer',
         ]);
 
+        $emails->welcome($user);
+        $emails->adminNewCustomer($user);
+
+        // Reload so the new account has every database column.
+        $user = $user->fresh();
+        if (EmailVerificationController::isRequired($user)) {
+            return EmailVerificationController::start($user, $request, 'Your account is created. Please check your email and verify your account.');
+        }
+
         Auth::login($user);
 
         $request->session()->regenerate();
 
         $devices->remember($user, $request);
-        $emails->welcome($user);
-        $emails->adminNewCustomer($user);
 
         return redirect()->route('my-account')
             ->with('success', "Welcome to Craveable, {$user->name}! Your account has been created successfully.");

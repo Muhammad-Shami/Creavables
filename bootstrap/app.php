@@ -22,6 +22,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth.customer' => CustomerMiddleware::class,
         ]);
 
+        $middleware->web(append: [\App\Http\Middleware\EnsureCustomerIsVerified::class]);
+
+        $middleware->web(append: [\App\Http\Middleware\EnsureCustomerIsVerified::class]);
+
         $middleware->redirectGuestsTo(function (Request $request) {
             return $request->is('admin*')
                 ? route('admin.login')

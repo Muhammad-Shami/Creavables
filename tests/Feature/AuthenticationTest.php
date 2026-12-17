@@ -22,8 +22,9 @@ class AuthenticationTest extends TestCase
             'password_confirmation' => 'password123',
         ]);
 
-        $response->assertRedirect('/my-account');
-        $this->assertAuthenticated();
+        // New accounts must verify their email before they are signed in.
+        $response->assertRedirect('/verify-email');
+        $this->assertGuest();
         $this->assertDatabaseHas('users', [
             'email' => 'john@example.com',
             'role' => 'customer',
@@ -91,6 +92,7 @@ class AuthenticationTest extends TestCase
             'password' => Hash::make('customer123'),
             'role' => 'customer',
         ]);
+        $user->forceFill(['email_verified_at' => now()])->save();
 
         $response = $this->post('/login', [
             'email' => 'customer_login@example.com',

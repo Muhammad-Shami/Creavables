@@ -57,7 +57,7 @@ class CustomCakeController extends Controller
 
         $validated = Validator::make($input, [
             'customer_name' => 'required|string|max:120',
-            'phone' => 'required|string|max:30',
+            'phone' => ['required', 'string', 'max:30', 'regex:/^(\+92|0)[ -]?3\d{2}[ -]?\d{7}$/'],
             'email' => 'nullable|email|max:150',
             'delivery_address' => 'required|string|max:2000',
             'city' => 'nullable|string|max:100',
@@ -74,6 +74,7 @@ class CustomCakeController extends Controller
         ], [
             'reference_image.max' => 'The reference image must be 2 MB or smaller.',
             'reference_image.uploaded' => 'The reference image could not be uploaded. Please choose a file of 2 MB or smaller.',
+            'phone.regex' => 'Enter a Pakistani mobile number: +92 followed by 10 digits (+923001234567) or 11 digits starting with 03 (03001234567).',
             'advance_agreed.accepted' => 'Please tick the box to agree to the ' . CustomCakeRequest::ADVANCE_PERCENT . '% advance payment before sending your request.',
         ])->validate();
 

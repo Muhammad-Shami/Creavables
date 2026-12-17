@@ -63,6 +63,7 @@
                     autofocus
                     placeholder="Enter your email"
                 >
+                <div class="invalid-feedback text-start">Please enter a valid email address, like name@example.com.</div>
             </div>
 
             <div class="mb-3 text-start">
@@ -79,6 +80,7 @@
                     autocomplete="current-password"
                     placeholder="Enter your password"
                 >
+                <div class="invalid-feedback text-start">Please enter your password.</div>
             </div>
 
             <div class="d-flex justify-content-between align-items-center mb-3">

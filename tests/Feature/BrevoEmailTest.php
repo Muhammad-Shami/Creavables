@@ -64,7 +64,10 @@ class BrevoEmailTest extends TestCase
 
     private function customer(string $email = 'sara@example.com'): User
     {
-        return User::create(['name' => 'Sara', 'email' => $email, 'password' => 'password123', 'role' => 'customer']);
+        $user = User::create(['name' => 'Sara', 'email' => $email, 'password' => 'password123', 'role' => 'customer']);
+        $user->forceFill(['email_verified_at' => now()])->save();
+
+        return $user;
     }
 
     private function admin(): User
@@ -98,8 +101,10 @@ class BrevoEmailTest extends TestCase
     {
         $this->post(route('register.store'), [
             'name' => 'Ali', 'email' => 'ali@example.com', 'password' => 'password123', 'password_confirmation' => 'password123',
-        ])->assertRedirect(route('my-account'));
+        ])->assertRedirect(route('verification.notice'));
+        $this->assertGuest();
 
+        $this->assertEmailSent('ali@example.com', 'Verify your email for Craveable');
         $this->assertEmailSent('ali@example.com', 'Welcome to Craveable');
         $this->assertEmailSent('owner@craveable.test', 'New customer registered');
     }
@@ -317,7 +322,7 @@ class BrevoEmailTest extends TestCase
 
         $this->post(route('register.store'), [
             'name' => 'Ali', 'email' => 'ali@example.com', 'password' => 'password123', 'password_confirmation' => 'password123',
-        ])->assertRedirect(route('my-account'));
+        ])->assertRedirect(route('verification.notice'));
 
         Http::assertNothingSent();
     }
