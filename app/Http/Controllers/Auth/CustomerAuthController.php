@@ -121,13 +121,7 @@ class CustomerAuthController extends Controller
     {
         $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'string', 'email:rfc,filter', 'max:150', 'unique:users,email', function (string $attribute, mixed $value, \Closure $fail) {
-                $domain = Str::afterLast((string) $value, '@');
-                // Skipped in tests, which run without internet.
-                if (!app()->runningUnitTests() && !checkdnsrr($domain, 'MX') && !checkdnsrr($domain, 'A')) {
-                    $fail('This email domain does not exist. Please check the spelling.');
-                }
-            }],
+            'email' => EmailVerificationController::emailRules(),
             'phone' => ['nullable', 'string', 'max:30'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [

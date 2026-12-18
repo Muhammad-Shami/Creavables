@@ -74,6 +74,37 @@ class BrevoMailer
     }
 
     /**
+     * Brevo accepts a send request first and blocks undeliverable addresses afterwards.
+     * Returns a short reason when the latest email to this address was blocked or bounced.
+     */
+    public function deliveryProblem(string $email): ?string
+    {
+        if (!$this->isConfigured()) {
+            return null;
+        }
+
+        try {
+            $response = Http::withHeaders(['api-key' => config('services.brevo.api_key'), 'accept' => 'application/json'])
+                ->timeout(5)
+                ->get('https://api.brevo.com/v3/smtp/statistics/events', ['email' => $email, 'days' => 1, 'limit' => 10, 'sort' => 'desc']);
+
+            foreach ($response->json('events') ?? [] as $event) {
+                // Newest first: stop at the first clear result.
+                if (in_array($event['event'], ['delivered', 'opened', 'clicks'], true)) {
+                    return null;
+                }
+                if (in_array($event['event'], ['blocked', 'hardBounces', 'invalid', 'error'], true)) {
+                    return $event['event'];
+                }
+            }
+        } catch (Throwable $e) {
+            // The page works without this check.
+        }
+
+        return null;
+    }
+
+    /**
      * Admin inbox: BREVO_ADMIN_EMAIL, or the first admin account as a fallback.
      */
     public function adminEmail(): ?string

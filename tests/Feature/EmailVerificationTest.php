@@ -16,7 +16,10 @@ class EmailVerificationTest extends TestCase
     {
         parent::setUp();
         config(['services.brevo.api_key' => 'test-key', 'services.brevo.sender_email' => 'shop@craveable.test']);
-        Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 'x'], 201)]);
+        Http::fake([
+            'api.brevo.com/v3/smtp/statistics/events*' => Http::response(['events' => []]),
+            'api.brevo.com/*' => Http::response(['messageId' => 'x'], 201),
+        ]);
     }
 
     public function test_full_flow_register_block_resend_verify_and_login(): void
@@ -75,6 +78,26 @@ class EmailVerificationTest extends TestCase
         $this->actingAs($user->fresh())->getJson(route('shop'))->assertForbidden();
     }
 
+    public function test_a_blocked_email_is_reported_and_the_address_can_be_corrected(): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory()); // replace the fake from setUp()
+        Http::fake([
+            'api.brevo.com/v3/smtp/statistics/events*' => Http::response(['events' => [['event' => 'blocked', 'email' => 'ali@example.com']]]),
+            'api.brevo.com/*' => Http::response(['messageId' => 'x'], 201),
+        ]);
+        $user = $this->unverified();
+        $this->withSession(['email_verification_user' => $user->user_id]);
+
+        $this->get(route('verification.notice'))->assertOk()->assertSee('could not deliver')->assertSee('Update and send link');
+
+        $this->post(route('verification.change'), ['email' => 'not-an-email'])->assertSessionHasErrors('email');
+        $this->post(route('verification.change'), ['email' => 'Fixed@Example.com'])->assertRedirect(route('verification.notice'));
+
+        $this->assertSame('fixed@example.com', $user->fresh()->email);
+        $this->assertNull($user->fresh()->email_verified_at);
+        $this->assertContains('fixed@example.com', Http::recorded()->map(fn ($pair) => $pair[0]['to'][0]['email'] ?? null)->all());
+    }
+
     private function unverified(): User
     {
         return User::create(['name' => 'Ali', 'email' => 'ali@example.com', 'password' => 'password123', 'role' => 'customer'])->fresh();
@@ -84,7 +107,7 @@ class EmailVerificationTest extends TestCase
     private function links(): array
     {
         return Http::recorded()
-            ->map(fn ($pair) => preg_match('/href="([^"]*verify-email[^"]*)"/', $pair[0]['htmlContent'], $match) ? html_entity_decode($match[1]) : null)
+            ->map(fn ($pair) => preg_match('/href="([^"]*verify-email[^"]*)"/', $pair[0]['htmlContent'] ?? '', $match) ? html_entity_decode($match[1]) : null)
             ->filter()->values()->all();
     }
 }

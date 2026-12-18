@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\BrevoMailer;
 use App\Services\EmailNotifications;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -21,6 +23,18 @@ class EmailVerificationController extends Controller
     private const SESSION_KEY = 'email_verification_user';
     private const EXPIRES_MINUTES = 60;
     private const COOLDOWN_SECONDS = 60;
+
+    // Rules for a real-looking, unused email address (used at registration and when changing it).
+    public static function emailRules(): array
+    {
+        return ['required', 'string', 'email:rfc,filter', 'max:150', 'unique:users,email', function (string $attribute, mixed $value, \Closure $fail) {
+            $domain = Str::afterLast((string) $value, '@');
+            // Skipped in tests, which run without internet.
+            if (!app()->runningUnitTests() && !checkdnsrr($domain, 'MX') && !checkdnsrr($domain, 'A')) {
+                $fail('This email domain does not exist. Please check the spelling.');
+            }
+        }];
+    }
 
     public static function isRequired(User $user): bool
     {
@@ -65,8 +79,27 @@ class EmailVerificationController extends Controller
         return view('pages.verify-email', [
             'pageTitle' => 'Verify Your Email',
             'email' => $user->email,
+            'problem' => app(BrevoMailer::class)->deliveryProblem($user->email),
             'wait' => RateLimiter::tooManyAttempts(self::cooldownKey($user), 1) ? RateLimiter::availableIn(self::cooldownKey($user)) : 0,
         ]);
+    }
+
+    // For a mistyped address: change it and send the link there instead.
+    public function changeEmail(Request $request): RedirectResponse
+    {
+        $user = $this->pendingUser($request);
+        if (!$user || !self::isRequired($user)) {
+            return redirect()->route('login');
+        }
+
+        $request->validate(['email' => self::emailRules()], [
+            'email.unique' => 'An account with this email address already exists.',
+        ]);
+
+        $user->forceFill(['email' => Str::lower(trim($request->input('email')))])->save();
+        RateLimiter::clear(self::cooldownKey($user));
+
+        return self::start($user->fresh(), $request, 'Your email address was updated.');
     }
 
     // The link in the email.
