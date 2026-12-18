@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Log;
 
 class PageController extends Controller
 {
@@ -41,7 +42,7 @@ class PageController extends Controller
             return [];
         }
 
-        $parts = array_map(fn ($key) => $this->cartKeyParts((string) $key), array_keys($cart));
+        $parts = array_map(fn($key) => $this->cartKeyParts((string) $key), array_keys($cart));
         $productIds = array_unique(array_column($parts, 'product_id'));
         $products = DB::table('products')
             ->whereIn('product_id', $productIds)
@@ -98,7 +99,7 @@ class PageController extends Controller
             return collect();
         }
 
-        $parts = array_map(fn ($key) => $this->cartKeyParts((string) $key), array_keys($cart));
+        $parts = array_map(fn($key) => $this->cartKeyParts((string) $key), array_keys($cart));
         $products = DB::table('products')->whereIn('product_id', array_unique(array_column($parts, 'product_id')))->get()->keyBy('product_id');
         $optionIds = array_values(array_filter(array_column($parts, 'option_id')));
         $options = $optionIds ? DB::table('product_options')->whereIn('option_id', $optionIds)->get()->keyBy('option_id') : collect();
@@ -164,7 +165,7 @@ class PageController extends Controller
         return $this->page('pages.home', 'Home', [
             'catalog' => $this->catalog(),
             'featuredProducts' => Product::with('category')
-                ->whereDoesntHave('category', fn ($query) => $query->whereRaw('LOWER(category_name) = ?', ['ice cream']))
+                ->whereDoesntHave('category', fn($query) => $query->whereRaw('LOWER(category_name) = ?', ['ice cream']))
                 ->whereRaw('LOWER(name) NOT LIKE ?', ['%ice cream%'])
                 ->orderBy('product_id')->limit(3)->get(),
             'reviews' => CustomerReview::latest()->limit(6)->get(),
@@ -192,7 +193,7 @@ class PageController extends Controller
     public function shop(): View
     {
         $products = Product::with('category', 'dietaryTags')
-            ->whereDoesntHave('category', fn ($query) => $query->whereRaw('LOWER(category_name) = ?', ['ice cream']))
+            ->whereDoesntHave('category', fn($query) => $query->whereRaw('LOWER(category_name) = ?', ['ice cream']))
             ->whereRaw('LOWER(name) NOT LIKE ?', ['%ice cream%'])
             ->orderByDesc('created_at')
             ->get();
@@ -359,7 +360,7 @@ class PageController extends Controller
         foreach ($suggestions as $suggestion) {
             $suggestion->group = $names[$suggestion->category_id] ?? 'More treats';
         }
-        $suggestions = $suggestions->sortBy(fn ($item) => $item->group === 'Party Add-ons' ? 0 : 1)->values();
+        $suggestions = $suggestions->sortBy(fn($item) => $item->group === 'Party Add-ons' ? 0 : 1)->values();
 
         // Add the category minimum (e.g. chocolates sold in sets) so checkout is not blocked.
         $minimums = ProductOrderRule::pluck('minimum_quantity', 'category_id');
@@ -569,7 +570,7 @@ class PageController extends Controller
         ]);
     }
 
-    public function placeOrder(Request $request, WhatsAppService $whatsApp, EmailNotifications $emails): RedirectResponse
+    public function placeOrder(Request $request, WhatsAppService $whatsApp, EmailNotifications $emails, \App\Services\SafepayService $safepay): RedirectResponse
     {
         $validated = $request->validate([
             'customer_name' => 'required|string|max:120',
@@ -578,7 +579,7 @@ class PageController extends Controller
             'address' => 'required|string',
             'city' => 'nullable|string|max:100',
             'instructions' => 'nullable|string',
-            'payment_method' => 'required|in:Cash on Delivery',
+            'payment_method' => 'required|in:Cash on Delivery,Safepay',
             'quantities' => 'sometimes|array',
             'quantities.*' => 'required|integer|min:1|max:99',
             'whatsapp_opt_in' => 'nullable|boolean',
@@ -632,78 +633,120 @@ class PageController extends Controller
 
         try {
             $orderId = DB::transaction(function () use ($validated, $products, $cart, &$previousStock) {
-            // Designed cakes are made to order, so only normal products use stock.
-            $quantitiesByProduct = $products->filter(fn ($line) => !$line->design_key)->groupBy('product_id')->map(fn ($lines) => $lines->sum(fn ($line) => (int) $cart[$line->line_key]));
-            $lockedProducts = DB::table('products')->whereIn('product_id', $quantitiesByProduct->keys())->lockForUpdate()->get()->keyBy('product_id');
-            foreach ($quantitiesByProduct as $productId => $quantity) {
-                $current = $lockedProducts->get($productId);
-                if (!$current || $current->availability_status === 'coming_soon' || (int) $current->stock < $quantity) {
-                    throw new \DomainException('Product availability changed. Please review your cart and try again.');
+                // Designed cakes are made to order, so only normal products use stock.
+                $quantitiesByProduct = $products->filter(fn($line) => !$line->design_key)->groupBy('product_id')->map(fn($lines) => $lines->sum(fn($line) => (int) $cart[$line->line_key]));
+                $lockedProducts = DB::table('products')->whereIn('product_id', $quantitiesByProduct->keys())->lockForUpdate()->get()->keyBy('product_id');
+                foreach ($quantitiesByProduct as $productId => $quantity) {
+                    $current = $lockedProducts->get($productId);
+                    if (!$current || $current->availability_status === 'coming_soon' || (int) $current->stock < $quantity) {
+                        throw new \DomainException('Product availability changed. Please review your cart and try again.');
+                    }
+                    $previousStock[$productId] = (int) $current->stock;
                 }
-                $previousStock[$productId] = (int) $current->stock;
-            }
 
-            $optionIds = $products->pluck('option_id')->filter()->unique();
-            $lockedOptions = $optionIds->isEmpty()
-                ? collect()
-                : DB::table('product_options')->whereIn('option_id', $optionIds)->lockForUpdate()->get()->keyBy('option_id');
+                $optionIds = $products->pluck('option_id')->filter()->unique();
+                $lockedOptions = $optionIds->isEmpty()
+                    ? collect()
+                    : DB::table('product_options')->whereIn('option_id', $optionIds)->lockForUpdate()->get()->keyBy('option_id');
 
-            foreach ($products as $product) {
-                if (!$product->option_id) {
-                    continue;
+                foreach ($products as $product) {
+                    if (!$product->option_id) {
+                        continue;
+                    }
+                    $option = $lockedOptions->get($product->option_id);
+                    if (!$option || (int) $option->product_id !== (int) $product->product_id || !$option->is_available) {
+                        throw new \DomainException('A selected size is no longer available. Please review your cart and try again.');
+                    }
+                    $product->option_name = $option->option_name;
+                    $product->price = $option->price;
                 }
-                $option = $lockedOptions->get($product->option_id);
-                if (!$option || (int) $option->product_id !== (int) $product->product_id || !$option->is_available) {
-                    throw new \DomainException('A selected size is no longer available. Please review your cart and try again.');
+
+                $orderTotal = $products->sum(fn($product) => (float) $product->price * (int) $cart[$product->line_key]);
+
+                $orderId = DB::table('orders')->insertGetId([
+                    'user_id' => Auth::id(),
+                    'customer_name' => $validated['customer_name'],
+                    'phone' => $validated['phone'],
+                    'email' => $validated['email'] ?? Auth::user()?->email,
+                    'address' => $validated['address'],
+                    'city' => $validated['city'] ?? null,
+                    'instructions' => $validated['instructions'] ?? null,
+                    'total' => $orderTotal,
+                    'stock_deducted' => true,
+                    'payment_method' => $validated['payment_method'],
+                    'payment_status' => 'Unpaid',
+                    'status' => 'Pending',
+                    'order_date' => now(),
+                    'whatsapp_opt_in' => (bool) ($validated['whatsapp_opt_in'] ?? false),
+                ], 'order_id');
+
+                OrderStatusUpdate::record($orderId, 'Pending');
+
+                foreach ($products as $product) {
+                    $quantity = (int) $cart[$product->line_key];
+                    $unitPrice = (float) $product->price;
+
+                    DB::table('order_details')->insert([
+                        'order_id' => $orderId,
+                        'product_id' => $product->product_id,
+                        'option_name' => $product->option_name,
+                        'custom_details' => $product->custom_details,
+                        'quantity' => $quantity,
+                        'unit_price' => $unitPrice,
+                        'subtotal' => $unitPrice * $quantity,
+                    ]);
                 }
-                $product->option_name = $option->option_name;
-                $product->price = $option->price;
-            }
 
-            $orderTotal = $products->sum(fn ($product) => (float) $product->price * (int) $cart[$product->line_key]);
+                foreach ($quantitiesByProduct as $productId => $quantity) {
+                    DB::table('products')->where('product_id', $productId)->decrement('stock', $quantity);
+                }
 
-            $orderId = DB::table('orders')->insertGetId([
-                'user_id' => Auth::id(),
-                'customer_name' => $validated['customer_name'],
-                'phone' => $validated['phone'],
-                'email' => $validated['email'] ?? Auth::user()?->email,
-                'address' => $validated['address'],
-                'city' => $validated['city'] ?? null,
-                'instructions' => $validated['instructions'] ?? null,
-                'total' => $orderTotal,
-                'stock_deducted' => true,
-                'payment_method' => $validated['payment_method'],
-                'payment_status' => 'Unpaid',
-                'status' => 'Pending',
-                'order_date' => now(),
-                'whatsapp_opt_in' => (bool) ($validated['whatsapp_opt_in'] ?? false),
-            ], 'order_id');
-
-            OrderStatusUpdate::record($orderId, 'Pending');
-
-            foreach ($products as $product) {
-                $quantity = (int) $cart[$product->line_key];
-                $unitPrice = (float) $product->price;
-
-                DB::table('order_details')->insert([
-                    'order_id' => $orderId,
-                    'product_id' => $product->product_id,
-                    'option_name' => $product->option_name,
-                    'custom_details' => $product->custom_details,
-                    'quantity' => $quantity,
-                    'unit_price' => $unitPrice,
-                    'subtotal' => $unitPrice * $quantity,
-                ]);
-            }
-
-            foreach ($quantitiesByProduct as $productId => $quantity) {
-                DB::table('products')->where('product_id', $productId)->decrement('stock', $quantity);
-            }
-
-            return $orderId;
+                return $orderId;
             });
         } catch (\DomainException $exception) {
             return redirect()->route('cart')->with('error', $exception->getMessage());
+        }
+
+        if ($validated['payment_method'] === 'Safepay') {
+            try {
+                $total = (float) DB::table('orders')
+                    ->where('order_id', $orderId)
+                    ->value('total');
+
+                // Create payment tracker
+                $tracker = $safepay->createTracker($total, (int) $orderId);
+
+                // Generate authentication token
+                $authToken = $safepay->createAuthToken();
+
+                // Save tracker against the order
+                DB::table('orders')
+                    ->where('order_id', $orderId)
+                    ->update(['safepay_tracker' => $tracker]);
+
+                // Save order ID in session
+                $request->session()->put('safepay_order_id', $orderId);
+
+                // Redirect customer to Safepay
+                return redirect()->away(
+                    $safepay->checkoutUrl(
+                        $tracker,
+                        $authToken,
+                        route('safepay.complete'),
+                        route('safepay.cancel')
+                    )
+                );
+            } catch (\Throwable $exception) {
+                Log::error('Safepay checkout initialization failed', [
+                    'order_id' => $orderId,
+                    'message' => $exception->getMessage(),
+                ]);
+
+                $safepay->releaseUnpaidOrder((int) $orderId);
+
+                return redirect()->route('checkout')
+                    ->with('error', 'Online payment is not available right now. Please try again or choose Cash on Delivery.');
+            }
         }
 
         $request->session()->forget(['cart', 'cake_designs']);

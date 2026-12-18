@@ -29,5 +29,11 @@ return [
         'admin_email' => env('BREVO_ADMIN_EMAIL'),
         'low_stock_threshold' => (int) env('LOW_STOCK_THRESHOLD', 5),
     ],
+    'safepay' => [
+        'env' => env('SAFEPAY_ENV', 'sandbox'),
+        'public_key' => env('SAFEPAY_PUBLIC_KEY'),
+        'secret_key' => env('SAFEPAY_SECRET_KEY'),
+        'webhook_secret' => env('SAFEPAY_WEBHOOK_SECRET'),
+    ],
 
 ];

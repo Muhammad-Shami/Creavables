@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\AdminReviewController;
 use App\Http\Controllers\Admin\CustomCakeRequestController as AdminCustomCakeRequests;
 use App\Http\Controllers\CustomCakeController;
 use App\Http\Controllers\CakeDesignerController;
+use App\Http\Controllers\SafepayController;
 
 /*
 |--------------------------------------------------------------------------
@@ -136,7 +137,7 @@ Route::middleware('auth.customer')->group(function () {
     Route::post('/product-details/{id}/reviews', [PageController::class, 'storeProductReview'])
         ->name('product-reviews.store');
 
-    Route::put('/my-account/update',[PageController::class, 'updateProfile'])
+    Route::put('/my-account/update', [PageController::class, 'updateProfile'])
         ->name('my-account.update');
 
     Route::put('/my-account/change-password', [PageController::class, 'changePassword'])
@@ -240,7 +241,7 @@ Route::prefix('admin')
         Route::delete('/dietary-tags/{id}', [AdminDietaryTagController::class, 'destroy'])
             ->name('dietary-tags.destroy');
 
-        Route::get('/contact-messages',[AdminContactMessageController::class, 'index'])
+        Route::get('/contact-messages', [AdminContactMessageController::class, 'index'])
             ->name('contact-messages.index');
         Route::get('/contact-messages/{id}', [AdminContactMessageController::class, 'show'])
             ->name('contact-messages.show');
@@ -268,3 +269,11 @@ Route::prefix('admin')
         Route::delete('/whatsapp-offers/{id}', [\App\Http\Controllers\Admin\WhatsAppOfferController::class, 'destroy'])
             ->name('whatsapp-offers.destroy');
     });
+Route::match(['get', 'post'], '/payments/safepay/complete', [SafepayController::class, 'complete'])
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])->name('safepay.complete');
+Route::get('/payments/safepay/cancel', [SafepayController::class, 'cancel'])->name('safepay.cancel');
+Route::get('/payments/safepay/result', [SafepayController::class, 'finish'])
+    ->middleware('signed')
+    ->name('safepay.result');
+Route::post('/payments/safepay/webhook', [SafepayController::class, 'webhook'])
+    ->name('safepay.webhook');
