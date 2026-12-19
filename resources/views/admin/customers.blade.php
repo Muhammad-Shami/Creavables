@@ -69,7 +69,15 @@
                             </div>
                         </td>
                         <td>{{ $customer->email }}</td>
-                        <td>{{ $customer->phone ?? 'Not provided' }}</td>
+                        <td>
+                            {{ $customer->phone ?? 'Not provided' }}
+                            @if(!\App\Services\PhoneVerificationService::enabled())
+                            @elseif(!empty($customer->phone_verified_at))
+                                <span class="badge bg-success">Verified</span>
+                            @elseif($customer->phone)
+                                <span class="badge bg-warning text-dark">Unverified</span>
+                            @endif
+                        </td>
                         <td>
                             <small class="text-muted">{{ \Illuminate\Support\Carbon::parse($customer->created_at)->format('d M Y') }}</small>
                         </td>

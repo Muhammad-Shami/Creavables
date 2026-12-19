@@ -124,6 +124,30 @@ class EmailNotifications
     }
 
     /**
+     * Sent when the admin approves a custom cake request with a final price,
+     * so the customer can pay the advance online from their request page.
+     */
+    public function customCakeQuote(CustomCakeRequest $request): bool
+    {
+        $email = $request->email;
+        if (blank($email) && $request->user_id) {
+            $email = DB::table('users')->where('user_id', $request->user_id)->value('email');
+        }
+
+        $finalPrice = (float) $request->final_price;
+        $advance = (float) $request->advanceDue();
+
+        return $this->mailer->send($email, $request->customer_name, 'Your custom cake price is ready - request #' . $request->request_id, 'emails.customer.custom-cake-quote', [
+            'cakeRequest' => $request,
+            'finalPrice' => $finalPrice,
+            'advance' => $advance,
+            'balance' => max(0, $finalPrice - $advance),
+            'percent' => CustomCakeRequest::ADVANCE_PERCENT,
+            'payUrl' => route('custom-cake.track', $request->token),
+        ]);
+    }
+
+    /**
      * Sent when the admin confirms a custom cake request and turns it into an order.
      */
     public function customCakeRequestApproved(CustomCakeRequest $request, int $orderId): bool

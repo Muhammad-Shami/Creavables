@@ -55,7 +55,7 @@ class ProductAvailabilityTest extends TestCase
             ->assertRedirect()
             ->assertSessionHas('error');
 
-        $this->withSession(['cart' => [$productId => 1]])
+        $this->withSession(['cart' => [$productId => 1]] + $this->verifiedPhoneSession())
             ->post(route('checkout.place'), $this->checkout($productId))
             ->assertRedirect(route('cart'));
 
@@ -96,14 +96,14 @@ class ProductAvailabilityTest extends TestCase
     {
         $productId = $this->product('Stocked product', 3);
 
-        $this->withSession(['cart' => [$productId => 1]])
+        $this->withSession(['cart' => [$productId => 1]] + $this->verifiedPhoneSession())
             ->post(route('checkout.place'), $this->checkout($productId, 2))
             ->assertRedirect(route('order-confirmation'));
 
         $this->assertDatabaseHas('products', ['product_id' => $productId, 'stock' => 1]);
         $this->assertDatabaseHas('order_details', ['product_id' => $productId, 'quantity' => 2, 'unit_price' => '100.00']);
 
-        $this->withSession(['cart' => [$productId => 2]])
+        $this->withSession(['cart' => [$productId => 2]] + $this->verifiedPhoneSession())
             ->post(route('checkout.place'), $this->checkout($productId, 2))
             ->assertRedirect(route('cart'));
         $this->assertDatabaseCount('orders', 1);
@@ -112,7 +112,7 @@ class ProductAvailabilityTest extends TestCase
     public function test_cancelling_an_order_returns_stock_once_and_cannot_reopen_it(): void
     {
         $productId = $this->product('Cancel test product', 5);
-        $this->withSession(['cart' => [$productId => 1]])
+        $this->withSession(['cart' => [$productId => 1]] + $this->verifiedPhoneSession())
             ->post(route('checkout.place'), $this->checkout($productId, 2))
             ->assertRedirect(route('order-confirmation'));
         $orderId = DB::table('orders')->value('order_id');
@@ -188,7 +188,7 @@ class ProductAvailabilityTest extends TestCase
 
         $orderData = $this->checkout($productId, 1);
         $orderData['quantities'] = ["{$productId}:{$optionId}" => 1];
-        $this->withSession(['cart' => ["{$productId}:{$optionId}" => 1]])
+        $this->withSession(['cart' => ["{$productId}:{$optionId}" => 1]] + $this->verifiedPhoneSession())
             ->post(route('checkout.place'), $orderData)
             ->assertRedirect(route('order-confirmation'));
 

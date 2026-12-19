@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\EmailNotifications;
 use App\Services\LoginDeviceTracker;
+use App\Services\PhoneVerificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -122,9 +123,15 @@ class CustomerAuthController extends Controller
         $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => EmailVerificationController::emailRules(),
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['required', 'string', 'max:30', PhoneVerificationService::rule(), function (string $attribute, mixed $value, \Closure $fail) {
+                $phone = PhoneVerificationService::normalize($value);
+                if ($phone && PhoneVerificationService::usedByAnotherAccount($phone)) {
+                    $fail('This phone number is already verified on another account. Please login instead.');
+                }
+            }],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
+            'phone.required' => 'Please enter your mobile number. We will send you a code by SMS to verify it.',
             'email.email' => 'Please enter a valid email address, like name@example.com.',
             'email.unique' => 'An account with this email address already exists. Please login instead.',
             'password.confirmed' => 'The password confirmation does not match.',
@@ -134,9 +141,7 @@ class CustomerAuthController extends Controller
         $user = User::create([
             'name' => trim($request->input('name')),
             'email' => Str::lower(trim($request->input('email'))),
-            'phone' => $request->input('phone')
-                ? trim($request->input('phone'))
-                : null,
+            'phone' => PhoneVerificationService::normalize($request->input('phone')),
             'password' => Hash::make($request->input('password')),
             'role' => 'customer',
         ]);

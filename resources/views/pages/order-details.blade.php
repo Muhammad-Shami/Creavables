@@ -131,6 +131,8 @@
                 <strong>Payment Status:</strong>
                 {{ $order->payment_status ?? 'Unpaid' }}
             </p>
+
+            @include('components.advance-payment-summary')
         </div>
 
         <a href="{{ route('my-orders') }}"

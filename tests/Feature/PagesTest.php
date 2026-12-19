@@ -266,7 +266,7 @@ class PagesTest extends TestCase
             'stock' => 10,
         ]);
 
-        $this->withSession(['cart' => [$productId => 1]])
+        $this->withSession(['cart' => [$productId => 1]] + $this->verifiedPhoneSession())
             ->post(route('checkout.place'), [
                 'customer_name' => 'Test Buyer',
                 'phone' => '03001234567',

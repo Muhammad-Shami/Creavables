@@ -25,7 +25,7 @@
                     <th>Phone</th>
                     <th>Date</th>
                     <th>Total</th>
-                    <th>Advance Received</th>
+                    <th>Advance ({{ \App\Models\Order::ADVANCE_PERCENT }}%)</th>
                     <th>Balance Due</th>
                     <th>Payment</th>
                     <th>Payment Status</th>
@@ -37,10 +37,11 @@
             <tbody>
                 @forelse ($orders as $order)
                     @php
-                        $hasCustomPayment = !is_null($order->custom_cake_request_id);
+                        $advanceStatus = \App\Models\Order::advanceStatus($order);
+                        $hasCustomPayment = $advanceStatus !== null;
                         $advance = (float) ($order->advance_amount ?? 0);
-                        $balance = max(0, (float) $order->total - $advance);
-                        $isPaid = (bool) ($order->balance_received ?? false);
+                        $balance = \App\Models\Order::balanceDue($order);
+                        $isPaid = $hasCustomPayment && !empty($order->balance_paid_at);
                     @endphp
 
                     <tr>
@@ -59,16 +60,17 @@
                         </td>
 
                         <td>
-                            @if ($hasCustomPayment && $order->advance_received)
+                            @if ($hasCustomPayment)
                                 Rs. {{ number_format($advance, 2) }}
+                                <small class="d-block text-muted">{{ $advanceStatus }}</small>
                             @else
                                 —
                             @endif
                         </td>
 
                         <td>
-                            @if ($hasCustomPayment && $order->advance_received)
-                                Rs. {{ number_format($isPaid ? 0 : $balance, 2) }}
+                            @if ($hasCustomPayment)
+                                Rs. {{ number_format($balance, 2) }}
                             @else
                                 —
                             @endif
@@ -80,8 +82,10 @@
                             @if ($hasCustomPayment)
                                 @if ($isPaid)
                                     <span class="status-pill">Completed</span>
+                                @elseif ($advanceStatus === 'Paid')
+                                    <span class="status-pill">Advance Paid</span>
                                 @else
-                                    <span class="status-pill">Pending</span>
+                                    <span class="status-pill">Advance {{ $advanceStatus === 'Failed' ? 'Failed' : 'Unpaid' }}</span>
                                 @endif
                             @else
                                 <span class="status-pill">{{ $order->payment_status ?? 'Unpaid' }}</span>
@@ -92,6 +96,9 @@
                             <span class="status-pill">
                                 {{ $order->status }}
                             </span>
+                            @if ($order->status === 'Delivered')
+                                <small class="d-block text-muted"><i class="bi bi-lock-fill"></i> Final</small>
+                            @endif
                         </td>
 
                         <td>

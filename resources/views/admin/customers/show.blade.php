@@ -31,6 +31,12 @@
                 <div>
                     <small class="text-muted d-block">Phone Number</small>
                     <strong class="text-dark">{{ $customer->phone ?? 'Not provided' }}</strong>
+                    @if(!\App\Services\PhoneVerificationService::enabled())
+                    @elseif(!empty($customer->phone_verified_at))
+                        <span class="badge bg-success">Verified</span>
+                    @elseif($customer->phone)
+                        <span class="badge bg-warning text-dark">Unverified</span>
+                    @endif
                 </div>
                 <div>
                     <small class="text-muted d-block">Account Created</small>

@@ -38,7 +38,7 @@ class SafepayService
     /**
      * Create a Safepay payment tracker.
      */
-    public function createTracker(float $amount, int $orderId): string
+    public function createTracker(float $amount, int $orderId, array $metadata = []): string
     {
         $response = Http::timeout(30)
             ->withHeaders([
@@ -52,7 +52,7 @@ class SafepayService
                 'entry_mode' => 'raw',
                 'currency' => 'PKR',
                 'amount' => (int) round($amount * 100),
-                'metadata' => [
+                'metadata' => $metadata ?: [
                     'order_id' => (string) $orderId,
                 ],
                 'include_fees' => false,
@@ -126,25 +126,70 @@ class SafepayService
      */
     public function verifyPayment(string $tracker): bool
     {
-        $response = Http::timeout(30)
-            ->withHeaders([
-                'X-SFPY-MERCHANT-SECRET' => $this->secretKey(),
-                'Accept' => 'application/json',
-            ])
-            ->get(
-                $this->apiBase() . '/reporter/api/v1/payments/' .
-                    rawurlencode($tracker)
-            );
+        // Safepay's fetch-payment API first, then the reporter API used before.
+        $paths = [
+            '/order/payments/v3/' . rawurlencode($tracker),
+            '/reporter/api/v1/payments/' . rawurlencode($tracker),
+        ];
 
-        if (!$response->successful()) {
-            Log::warning('Safepay payment verification failed', [
+        $seen = [];
+        foreach ($paths as $path) {
+            try {
+                $response = Http::timeout(15)
+                    ->withHeaders([
+                        'X-SFPY-MERCHANT-SECRET' => $this->secretKey(),
+                        'Accept' => 'application/json',
+                    ])
+                    ->get($this->apiBase() . $path);
+            } catch (\Throwable $exception) {
+                $seen[] = ['path' => strtok($path, '/') ?: $path, 'error' => $exception->getMessage()];
+                continue;
+            }
+
+            $state = self::trackerState($response->json());
+            if ($state === 'TRACKER_ENDED') {
+                return true;
+            }
+
+            $seen[] = [
+                'path' => strtok($path, '/') ?: $path,
                 'http_status' => $response->status(),
-            ]);
-
-            return false;
+                'state' => $state,
+                'keys' => self::shape($response->json()),
+            ];
         }
 
-        return $response->json('data.tracker.state') === 'TRACKER_ENDED';
+        Log::info('Safepay payment not completed yet', ['checks' => $seen]);
+
+        return false;
+    }
+
+    // The tracker state, wherever this API version puts it.
+    public static function trackerState(mixed $body): ?string
+    {
+        foreach (['data.tracker.state', 'data.state', 'tracker.state', 'state', 'data.payment.tracker.state'] as $key) {
+            $value = data_get($body, $key);
+            if (is_string($value) && $value !== '') {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    // Field names only (no values), to see the response layout in the log.
+    private static function shape(mixed $body, int $depth = 0): mixed
+    {
+        if (!is_array($body) || $depth > 2) {
+            return is_array($body) ? '[...]' : gettype($body);
+        }
+
+        $shape = [];
+        foreach (array_slice($body, 0, 15, true) as $key => $value) {
+            $shape[$key] = self::shape($value, $depth + 1);
+        }
+
+        return $shape;
     }
 
     /**
@@ -155,6 +200,35 @@ class SafepayService
     public function isValidSignature(string $tracker, string $signature): bool
     {
         return $this->verifyPayment($tracker);
+    }
+
+    /**
+     * Amount Safepay reports in a webhook payload, as sent. Null when the payload has none.
+     */
+    public static function paidAmount(array $payload): ?float
+    {
+        foreach (['data.amount', 'data.tracker.amount', 'data.payment.amount', 'data.charge.amount', 'data.order.amount'] as $path) {
+            $value = data_get($payload, $path);
+            if (is_numeric($value)) {
+                return (float) $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The tracker is created in paisa (rupees x 100); accept the amount reported in paisa or rupees.
+     */
+    public static function amountMatches(?float $paid, float $expectedRupees): bool
+    {
+        if ($paid === null) {
+            return true;
+        }
+
+        $expectedPaisa = (int) round($expectedRupees * 100);
+
+        return abs($paid - $expectedPaisa) < 1 || abs($paid - round($expectedRupees, 2)) < 0.01;
     }
 
     /**

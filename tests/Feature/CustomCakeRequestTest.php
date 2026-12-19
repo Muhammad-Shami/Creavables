@@ -14,6 +14,22 @@ class CustomCakeRequestTest extends TestCase
 {
     use WithFaker;
 
+    public function test_email_is_required_on_a_custom_cake_request(): void
+    {
+        $data = [
+            'advance_agreed' => '1', 'customer_name' => 'Guest', 'phone' => '03001234567',
+            'delivery_address' => 'House 1', 'flavour' => 'Chocolate', 'size' => '2 LB', 'design_description' => 'Round cake',
+        ];
+
+        $this->post(route('custom-cake.store'), $data)->assertSessionHasErrors('email');
+        $this->post(route('custom-cake.store'), $data + ['email' => 'not-an-email'])->assertSessionHasErrors('email');
+        $this->assertDatabaseCount('custom_cake_requests', 0);
+
+        // No account needed: a guest with an email address can send the request.
+        $this->post(route('custom-cake.store'), $data + ['email' => 'guest@example.com'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('custom_cake_requests', ['email' => 'guest@example.com', 'user_id' => null]);
+    }
+
     public function test_customer_can_submit_a_custom_cake_request(): void
     {
         Storage::fake('public');

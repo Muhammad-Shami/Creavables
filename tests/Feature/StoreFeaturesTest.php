@@ -89,7 +89,25 @@ class StoreFeaturesTest extends TestCase
         $this->assertSame(6050, session('cake_designs.' . explode(':', $key)[1])['price']);
 
         $this->get(route('cart'))->assertSee('Heart · 2 LB · 2 Tiers');
-        $this->post(route('checkout.place'), $this->checkoutData())->assertRedirect(route('order-confirmation'));
+
+        // A designed cake needs the 30% advance paid online, so Cash on Delivery is refused.
+        $this->withSession($this->verifiedPhoneSession());
+        $this->post(route('checkout.place'), $this->checkoutData())->assertSessionHasErrors('payment_method');
+        $this->assertDatabaseCount('orders', 0);
+
+        config(['services.safepay.secret_key' => 'test-secret', 'services.safepay.public_key' => 'test-public']);
+        Http::fake([
+            '*/order/payments/v3/' => Http::response(['data' => ['tracker' => ['token' => 'track_cake']]]),
+            '*/client/passport/v1/token' => Http::response(['data' => 'auth-token']),
+        ]);
+        $this->post(route('checkout.place'), $this->checkoutData(['payment_method' => 'Safepay']))->assertRedirect();
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/order/payments/v3/') && $request['amount'] === 181500);
+
+        $order = DB::table('orders')->first();
+        $this->assertEquals(1815, $order->advance_amount);
+        $this->assertEquals(4235, $order->balance_amount);
+        $this->assertSame('Unpaid', $order->payment_status);
+        $this->assertNull($order->advance_paid_at);
 
         $detail = DB::table('order_details')->where('product_id', $cakeId)->first();
         $this->assertEquals(6050, $detail->unit_price);
@@ -106,7 +124,7 @@ class StoreFeaturesTest extends TestCase
 
     public function test_combined_page_choices_are_saved_with_a_custom_request(): void
     {
-        $contact = ['customer_name' => 'Buyer', 'phone' => '03001234567', 'delivery_address' => 'Street 1', 'advance_agreed' => '1'];
+        $contact = ['customer_name' => 'Buyer', 'phone' => '03001234567', 'email' => 'buyer@example.com', 'delivery_address' => 'Street 1', 'advance_agreed' => '1'];
 
         $this->post(route('custom-cake.store'), $this->design() + ['advance_agreed' => '0'] + $contact + ['design_description' => 'Theme'])
             ->assertSessionHasErrors('advance_agreed');
@@ -136,7 +154,7 @@ class StoreFeaturesTest extends TestCase
             'services.whatsapp.update_template' => '7', 'services.whatsapp.offer_template' => '8']);
         \Illuminate\Support\Facades\Http::fake(['api.brevo.com/*' => \Illuminate\Support\Facades\Http::response(['messageId' => 'x'], 201)]);
 
-        $data = ['customer_name' => 'Ali', 'phone' => '0300 1234567', 'delivery_address' => 'Street 1',
+        $data = ['customer_name' => 'Ali', 'phone' => '0300 1234567', 'email' => 'ali@example.com', 'delivery_address' => 'Street 1',
             'flavour' => 'Vanilla', 'size' => '2 LB', 'design_description' => 'Theme', 'advance_agreed' => '1',
             'whatsapp_opt_in' => '1', 'marketing_opt_in' => '1', 'birthday' => now('Asia/Karachi')->subYears(20)->toDateString()];
         $this->post(route('custom-cake.store'), $data)->assertSessionHasNoErrors();
@@ -157,7 +175,7 @@ class StoreFeaturesTest extends TestCase
 
         $messages = \Illuminate\Support\Facades\Http::recorded()->map(fn ($pair) => $pair[0]['params']['MESSAGE']);
         $this->assertCount(5, $messages); // received, price, rejected, offer, one birthday greeting
-        $this->assertStringContainsString('Rs. 2,000', $messages[1]);
+        $this->assertStringContainsString('Rs. 1,500', $messages[1]);
     }
 
     public function test_status_history_is_recorded_and_whatsapp_sent_only_when_opted_in_and_configured(): void
@@ -166,7 +184,7 @@ class StoreFeaturesTest extends TestCase
         Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 'x'], 201)]);
 
         $productId = $this->product();
-        $this->withSession(['cart' => [$productId => 1]])
+        $this->withSession(['cart' => [$productId => 1]] + $this->verifiedPhoneSession())
             ->post(route('checkout.place'), $this->checkoutData(['whatsapp_opt_in' => '1']));
         $orderId = DB::table('orders')->max('order_id');
 
@@ -187,8 +205,9 @@ class StoreFeaturesTest extends TestCase
         Http::fake();
         $productId = $this->product();
 
-        $this->withSession(['cart' => [$productId => 1]])->post(route('checkout.place'), $this->checkoutData());
+        $this->withSession(['cart' => [$productId => 1]] + $this->verifiedPhoneSession())->post(route('checkout.place'), $this->checkoutData());
 
+        $this->assertDatabaseCount('orders', 1);
         Http::assertNothingSent();
     }
 

@@ -168,16 +168,37 @@
                         <div class="mb-3">
                             <label class="form-label" for="profilePhone">
                                 Phone Number
+                                @if (!\App\Services\PhoneVerificationService::enabled())
+                                @elseif ($user->phone_verified_at)
+                                    <span class="badge bg-success ms-1"><i class="bi bi-patch-check-fill"></i> Verified</span>
+                                @else
+                                    <span class="badge bg-warning text-dark ms-1">Unverified</span>
+                                @endif
                             </label>
 
                             <input
-                                type="text"
+                                type="tel"
                                 id="profilePhone"
                                 name="phone"
-                                class="form-control"
-                                value="{{ old('phone', $user->phone) }}"
+                                class="form-control @error('phone') is-invalid @enderror"
+                                value="{{ old('phone', \App\Services\PhoneVerificationService::display($user->phone)) }}"
                                 maxlength="30"
+                                inputmode="tel"
+                                required
                             >
+                            @error('phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
+
+                            @if (!\App\Services\PhoneVerificationService::enabled())
+                            @elseif ($user->pending_phone)
+                                <small class="d-block mt-1 text-warning-emphasis">
+                                    New number {{ \App\Services\PhoneVerificationService::display($user->pending_phone) }} is waiting for verification.
+                                    <a href="{{ route('phone.verify.notice') }}">Enter the SMS code</a>
+                                </small>
+                            @elseif (!$user->phone_verified_at)
+                                <small class="d-block mt-1"><a href="{{ route('phone.verify.notice') }}">Verify your phone number</a> to place orders.</small>
+                            @else
+                                <small class="text-muted d-block mt-1">Changing your number needs a new SMS code.</small>
+                            @endif
                         </div>
 
                         <button type="submit" class="btn btn-primary-custom">

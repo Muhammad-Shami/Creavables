@@ -36,4 +36,21 @@ return [
         'webhook_secret' => env('SAFEPAY_WEBHOOK_SECRET'),
     ],
 
+    /*
+    | SMS for phone number verification codes (https://www.twilio.com).
+    | SMS_DRIVER=twilio sends real SMS. SMS_DRIVER=log only writes the code to
+    | storage/logs/laravel.log for local testing and is refused in production.
+    */
+    'sms' => [
+        // Turn on once an SMS provider is set up. While off, numbers are only format-checked.
+        'phone_verification' => (bool) env('PHONE_VERIFICATION', false),
+        'driver' => env('SMS_DRIVER', 'twilio'),
+        'twilio' => [
+            'sid' => env('TWILIO_ACCOUNT_SID'),
+            'token' => env('TWILIO_AUTH_TOKEN'),
+            'from' => env('TWILIO_FROM_NUMBER'),
+            'messaging_service_sid' => env('TWILIO_MESSAGING_SERVICE_SID'),
+        ],
+    ],
+
 ];

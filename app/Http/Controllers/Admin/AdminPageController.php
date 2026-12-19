@@ -185,6 +185,36 @@ class AdminPageController extends Controller
             'dbAvailable'
         ) + ['adminTitle' => 'Dashboard']);
     }
+    // Price: a positive amount with at most 2 decimals (no letters, signs or exponents).
+    public static function priceRules(): array
+    {
+        return ['bail', 'required', 'regex:/^\d{1,7}(\.\d{1,2})?$/', 'numeric', 'gt:0', 'max:9999999'];
+    }
+
+    // Stock: a whole number. New products need at least 1; existing ones may be sold down to 0.
+    public static function stockRules(int $minimum): array
+    {
+        return ['bail', 'required', 'regex:/^\d{1,6}$/', 'integer', 'min:' . $minimum, 'max:999999'];
+    }
+
+    private static function productMessages(int $minimumStock): array
+    {
+        return [
+            'price.regex' => 'Enter the price as a number, like 1500 or 1499.50 (no letters, signs or symbols).',
+            'price.numeric' => 'Enter the price as a number, like 1500 or 1499.50.',
+            'price.gt' => 'The price must be greater than 0.',
+            'price.max' => 'The price cannot be more than Rs. 9,999,999.',
+            'stock.regex' => $minimumStock > 0
+                ? 'Enter the stock as a whole number of at least 1 (no decimals, letters or minus sign).'
+                : 'Enter the stock as a whole number, 0 or more (no decimals, letters or minus sign).',
+            'stock.integer' => 'The stock must be a whole number.',
+            'stock.min' => $minimumStock > 0
+                ? 'A new product must have at least 1 item in stock.'
+                : 'The stock cannot be negative.',
+            'stock.max' => 'The stock cannot be more than 999,999.',
+        ];
+    }
+
     public function products(Request $request): View
     {
         $search = trim((string) $request->query('search', ''));
@@ -243,8 +273,8 @@ public function addProduct(): View
                 'required',
                 'exists:categories,category_id'
             ],
-            'price' => ['required', 'numeric', 'min:0.01'],
-            'stock' => ['required', 'integer', 'min:0'],
+            'price' => self::priceRules(),
+            'stock' => self::stockRules(1),
             'availability_status' => ['required', 'in:available,coming_soon'],
             'description' => ['nullable', 'string'],
             'image' => ['nullable', 'image', 'max:2048'],
@@ -252,7 +282,7 @@ public function addProduct(): View
             'pairs_well' => ['nullable', 'boolean'],
             'dietary_tags' => ['nullable', 'array'],
             'dietary_tags.*' => ['integer', 'exists:dietary_tags,tag_id'],
-        ]);
+        ], self::productMessages(1));
 
         $imagePath = null;
 
@@ -319,8 +349,8 @@ public function addProduct(): View
                 'required',
                 'exists:categories,category_id'
             ],
-            'price' => ['required', 'numeric', 'min:0.01'],
-            'stock' => ['required', 'integer', 'min:0'],
+            'price' => self::priceRules(),
+            'stock' => self::stockRules(0),
             'availability_status' => ['required', 'in:available,coming_soon'],
 
             'description' => ['nullable', 'string'],
@@ -329,7 +359,7 @@ public function addProduct(): View
             'pairs_well' => ['nullable', 'boolean'],
             'dietary_tags' => ['nullable', 'array'],
             'dietary_tags.*' => ['integer', 'exists:dietary_tags,tag_id'],
-        ]);
+        ], self::productMessages(0));
 
         $imagePath = $product->image;
 
@@ -404,10 +434,7 @@ public function addProduct(): View
             )
             ->select(
                 'orders.*',
-                'custom_cake_requests.request_id as custom_cake_request_id',
-                'custom_cake_requests.advance_amount',
-                'custom_cake_requests.advance_received',
-                'custom_cake_requests.balance_received'
+                'custom_cake_requests.request_id as custom_cake_request_id'
             )
             ->orderByDesc('orders.order_date')
             ->get();
@@ -429,10 +456,7 @@ public function addProduct(): View
             )
             ->select(
                 'orders.*',
-                'custom_cake_requests.request_id as custom_cake_request_id',
-                'custom_cake_requests.advance_amount',
-                'custom_cake_requests.advance_received',
-                'custom_cake_requests.balance_received'
+                'custom_cake_requests.request_id as custom_cake_request_id'
             )
             ->where('orders.order_id', $id)
             ->first();
@@ -497,8 +521,14 @@ public function addProduct(): View
                     throw new \DomainException('Cancelled orders cannot be reopened. Please create a new order instead.');
                 }
 
-                if ($order->status === 'Delivered' && $validated['status'] === 'Cancelled') {
-                    throw new \DomainException('Delivered orders cannot be cancelled.');
+                // Delivered is final: no going back to an earlier status or cancelling.
+                if ($order->status === 'Delivered') {
+                    throw new \DomainException('This order has been delivered. Its status is final and cannot be changed.');
+                }
+
+                // Custom cake orders cannot move forward until their advance has been paid.
+                if ($order->advance_amount !== null && !$order->advance_paid_at && $validated['status'] !== 'Cancelled') {
+                    throw new \DomainException('This custom cake order cannot be confirmed until the ' . Order::ADVANCE_PERCENT . '% advance (Rs. ' . number_format((float) $order->advance_amount, 2) . ') has been paid.');
                 }
 
                 if ($order->status !== 'Cancelled' && $validated['status'] === 'Cancelled' && $order->stock_deducted) {
@@ -542,37 +572,41 @@ public function addProduct(): View
 
     public function markBalanceAsPaid(int $id, EmailNotifications $emails): RedirectResponse
     {
-        $balancePaid = DB::transaction(function () use ($id) {
-            $customRequest = DB::table('custom_cake_requests')
-                ->where('order_id', $id)
-                ->lockForUpdate()
-                ->first();
+        try {
+            $balancePaid = DB::transaction(function () use ($id) {
+                $order = DB::table('orders')->where('order_id', $id)->lockForUpdate()->first();
 
-            if (!$customRequest) {
-                abort(404, 'Customized cake payment record not found.');
-            }
+                if (!$order || $order->advance_amount === null) {
+                    abort(404, 'This order has no advance payment record.');
+                }
 
-            if (!$customRequest->advance_received) {
-                abort(422, 'Advance payment has not been recorded.');
-            }
+                if (!$order->advance_paid_at) {
+                    throw new \DomainException('The advance payment has not been received yet.');
+                }
 
-            if ($customRequest->balance_received) {
-                return null;
-            }
+                if ($order->status === 'Cancelled') {
+                    throw new \DomainException('Payment cannot be updated for a cancelled order.');
+                }
 
-            DB::table('custom_cake_requests')
-                ->where('request_id', $customRequest->request_id)
-                ->update([
+                if ($order->balance_paid_at) {
+                    return null;
+                }
+
+                DB::table('orders')->where('order_id', $id)->update([
+                    'payment_status' => 'Paid',
+                    'balance_paid_at' => now(),
+                ]);
+
+                DB::table('custom_cake_requests')->where('order_id', $id)->update([
                     'balance_received' => true,
                     'updated_at' => now(),
                 ]);
 
-            DB::table('orders')->where('order_id', $id)->update(['payment_status' => 'Paid']);
-
-            $total = (float) DB::table('orders')->where('order_id', $id)->value('total');
-
-            return max(0, $total - (float) $customRequest->advance_amount);
-        });
+                return Order::balanceDue($order);
+            });
+        } catch (\DomainException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         if ($balancePaid !== null) {
             $emails->paymentSuccessful($id, $balancePaid, 'Remaining balance received. Your order is now fully paid.');
@@ -605,6 +639,11 @@ public function addProduct(): View
 
         if ($order->status === 'Cancelled') {
             return back()->with('error', 'Payment cannot be updated for a cancelled order.');
+        }
+
+        // Custom cake orders are paid as advance + balance, each with its own action.
+        if ($order->advance_amount !== null) {
+            return back()->with('error', 'This custom cake order is paid as a ' . Order::ADVANCE_PERCENT . '% advance plus the remaining balance. Use the balance action instead.');
         }
 
         DB::table('orders')->where('order_id', $id)->update(['payment_status' => $validated['payment_status']]);

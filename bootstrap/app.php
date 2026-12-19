@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => AdminAuth::class,
             'auth.admin' => AdminMiddleware::class,
             'auth.customer' => CustomerMiddleware::class,
+            'phone.verified' => \App\Http\Middleware\EnsurePhoneIsVerified::class,
         ]);
 
         // Exclude Safepay webhook from CSRF verification

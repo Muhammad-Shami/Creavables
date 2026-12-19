@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\OrderStatusUpdate;
 use App\Models\ProductReview;
 use App\Services\EmailNotifications;
+use App\Services\PhoneVerificationService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
@@ -534,8 +535,12 @@ class PageController extends Controller
             ->with('success', 'Product removed from your cart!');
     }
 
-    public function checkout(Request $request): View|RedirectResponse
+    public function checkout(Request $request, PhoneVerificationService $phones): View|RedirectResponse
     {
+        if ($redirect = $this->requireVerifiedCustomerPhone()) {
+            return $redirect;
+        }
+
         $cart = $request->session()->get('cart', []);
 
         if (empty($cart)) {
@@ -564,14 +569,55 @@ class PageController extends Controller
                 ->with('error', implode(' ', $minimumErrors));
         }
 
+        $customCakeTotal = $this->customCakeTotal($products);
+        $customer = Auth::user()?->isCustomer() ? Auth::user() : null;
+
         return $this->page('pages.checkout', 'Checkout', [
             'products' => $products,
             'total' => $products->sum('subtotal'),
+            'customCakeTotal' => $customCakeTotal,
+            'advance' => Order::advanceFor($customCakeTotal),
+            'customer' => $customer,
+            'phoneVerificationOn' => PhoneVerificationService::enabled(),
+            'verifiedPhone' => $customer
+                ? PhoneVerificationService::normalize($customer->phone)
+                : $phones->sessionVerifiedPhone($request),
+            'pendingPhone' => $request->session()->get('visitor_phone_pending'),
         ]);
     }
 
-    public function placeOrder(Request $request, WhatsAppService $whatsApp, EmailNotifications $emails, \App\Services\SafepayService $safepay): RedirectResponse
+    // Price of the Live Cake Designer cakes in the cart; these need a 30% advance.
+    private function customCakeTotal(\Illuminate\Support\Collection $lines): float
     {
+        return round((float) $lines->filter(fn ($line) => $line->design_key)->sum(fn ($line) => (float) $line->price * (int) $line->quantity), 2);
+    }
+
+    // A signed-in customer must verify their phone number before ordering.
+    private function requireVerifiedCustomerPhone(): ?RedirectResponse
+    {
+        $user = Auth::user();
+        if (!$user || !$user->needsPhoneVerification()) {
+            return null;
+        }
+
+        session()->put('url.intended', route('checkout'));
+
+        return redirect()->route('phone.verify.notice')
+            ->with('info', 'Please verify your phone number before placing an order.');
+    }
+
+    public function placeOrder(Request $request, WhatsAppService $whatsApp, EmailNotifications $emails, \App\Services\SafepayService $safepay, PhoneVerificationService $phones): RedirectResponse
+    {
+        if ($redirect = $this->requireVerifiedCustomerPhone()) {
+            return $redirect;
+        }
+
+        // Signed-in customers always order with their verified number.
+        $customer = Auth::user()?->isCustomer() ? Auth::user() : null;
+        if ($customer && PhoneVerificationService::enabled()) {
+            $request->merge(['phone' => PhoneVerificationService::display($customer->phone)]);
+        }
+
         $validated = $request->validate([
             'customer_name' => 'required|string|max:120',
             'phone' => ['required', 'string', 'max:30', 'regex:/^(\+92|0)[ -]?3\d{2}[ -]?\d{7}$/'],
@@ -587,6 +633,13 @@ class PageController extends Controller
         ], [
             'phone.regex' => 'Enter a Pakistani mobile number: +92 followed by 10 digits (+923001234567) or 11 digits starting with 03 (03001234567).',
         ]);
+
+        if (!$phones->isVerifiedForVisitor($request, $validated['phone'])) {
+            return back()->withInput()->withErrors([
+                'phone' => 'Please verify your phone number with the SMS code before placing your order.',
+            ]);
+        }
+        $validated['phone'] = PhoneVerificationService::normalize($validated['phone']);
 
         $cart = $request->session()->get('cart', []);
 
@@ -629,6 +682,13 @@ class PageController extends Controller
                 ->with('error', implode(' ', $minimumErrors));
         }
 
+        // Custom cakes are made to order, so 30% of their price must be paid online first.
+        if ($this->customCakeTotal($products) > 0 && $validated['payment_method'] !== 'Safepay') {
+            return back()->withInput()->withErrors([
+                'payment_method' => 'Custom cake orders need a ' . Order::ADVANCE_PERCENT . '% advance paid online. Please choose Pay Online (Safepay).',
+            ]);
+        }
+
         $previousStock = [];
 
         try {
@@ -663,6 +723,11 @@ class PageController extends Controller
 
                 $orderTotal = $products->sum(fn($product) => (float) $product->price * (int) $cart[$product->line_key]);
 
+                // Prices come from the server (database and saved designs), never from the form.
+                $customCakeTotal = round((float) $products->filter(fn ($line) => $line->design_key)
+                    ->sum(fn ($line) => (float) $line->price * (int) $cart[$line->line_key]), 2);
+                $advance = $customCakeTotal > 0 ? Order::advanceFor($customCakeTotal) : null;
+
                 $orderId = DB::table('orders')->insertGetId([
                     'user_id' => Auth::id(),
                     'customer_name' => $validated['customer_name'],
@@ -678,6 +743,8 @@ class PageController extends Controller
                     'status' => 'Pending',
                     'order_date' => now(),
                     'whatsapp_opt_in' => (bool) ($validated['whatsapp_opt_in'] ?? false),
+                    'advance_amount' => $advance,
+                    'balance_amount' => $advance === null ? null : round($orderTotal - $advance, 2),
                 ], 'order_id');
 
                 OrderStatusUpdate::record($orderId, 'Pending');
@@ -709,9 +776,14 @@ class PageController extends Controller
 
         if ($validated['payment_method'] === 'Safepay') {
             try {
-                $total = (float) DB::table('orders')
+                $savedOrder = DB::table('orders')
                     ->where('order_id', $orderId)
-                    ->value('total');
+                    ->first();
+
+                // Custom cake orders pay only the advance online now; the rest is paid later.
+                $total = $savedOrder->advance_amount !== null
+                    ? (float) $savedOrder->advance_amount
+                    : (float) $savedOrder->total;
 
                 // Create payment tracker
                 $tracker = $safepay->createTracker($total, (int) $orderId);
@@ -949,18 +1021,44 @@ class PageController extends Controller
 
     public function updateProfile(Request $request): RedirectResponse
     {
+        $user = Auth::user();
+
         $validated = $request->validate([
             'name' => 'required|string|max:120',
-            'phone' => 'nullable|string|max:30',
+            'phone' => ['required', 'string', 'max:30', PhoneVerificationService::rule()],
         ]);
 
-        Auth::user()->update([
-            'name' => $validated['name'],
-            'phone' => $validated['phone'] ?? null,
-        ]);
+        $user->update(['name' => $validated['name']]);
 
-        return redirect()->route('my-account')
-            ->with('success', 'Your profile has been updated successfully!');
+        $phone = PhoneVerificationService::normalize($validated['phone']);
+
+        if (!PhoneVerificationService::enabled()) {
+            $user->forceFill(['phone' => $phone, 'pending_phone' => null])->save();
+
+            return redirect()->route('my-account')
+                ->with('success', 'Your profile has been updated successfully!');
+        }
+
+        if ($phone === PhoneVerificationService::normalize($user->phone) && $user->phone_verified_at) {
+            $user->forceFill(['pending_phone' => null])->save();
+
+            return redirect()->route('my-account')
+                ->with('success', 'Your profile has been updated successfully!');
+        }
+
+        if (PhoneVerificationService::usedByAnotherAccount($phone, $user->user_id)) {
+            return back()->withInput()->withErrors(['phone' => 'This phone number is already verified on another account.']);
+        }
+
+        // A new number is not trusted until its SMS code is entered; a verified customer keeps the old one meanwhile.
+        $user->forceFill($user->phone_verified_at
+            ? ['pending_phone' => $phone]
+            : ['phone' => $phone, 'pending_phone' => null])->save();
+
+        session()->put('url.intended', route('my-account'));
+
+        return redirect()->route('phone.verify.notice')
+            ->with('info', 'Profile saved. Please verify your new phone number with the SMS code to start using it.');
     }
 
     public function changePassword(Request $request): RedirectResponse

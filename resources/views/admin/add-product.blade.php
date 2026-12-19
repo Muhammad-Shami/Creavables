@@ -43,18 +43,8 @@
             </select>
         </div>
 
-        <div class="col-md-6">
-            <label class="form-label">Price (PKR)</label>
-            <input type="number" name="price" class="form-control"
-                   value="{{ old('price') }}" min="0.01" step="0.01" required>
-        </div>
+        @include('admin.partials.product-number-fields', ['product' => null, 'minStock' => 1])
 
-        <div class="col-md-6">
-    <label class="form-label">Available Stock Quantity</label>
-    <input type="number" name="stock" class="form-control"
-           value="{{ old('stock', 0) }}" min="0" step="1" required>
-    <small class="text-muted">Enter the number of units currently available.</small>
-</div>
 <div class="col-md-6">
     <label class="form-label" for="availability_status">Availability</label>
     <select id="availability_status" name="availability_status" class="form-select" required>

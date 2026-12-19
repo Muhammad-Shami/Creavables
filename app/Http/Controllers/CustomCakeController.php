@@ -6,6 +6,8 @@ use App\Models\CustomCakeRequest;
 use App\Models\Order;
 use App\Models\WhatsAppSubscriber;
 use App\Services\EmailNotifications;
+use App\Services\SafepayService;
+use Illuminate\Support\Facades\Log;
 use App\Services\WhatsAppService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,7 +60,7 @@ class CustomCakeController extends Controller
         $validated = Validator::make($input, [
             'customer_name' => 'required|string|max:120',
             'phone' => ['required', 'string', 'max:30', 'regex:/^(\+92|0)[ -]?3\d{2}[ -]?\d{7}$/'],
-            'email' => 'nullable|email|max:150',
+            'email' => 'required|email|max:150',
             'delivery_address' => 'required|string|max:2000',
             'city' => 'nullable|string|max:100',
             'flavour' => 'required|string|max:100',
@@ -72,6 +74,8 @@ class CustomCakeController extends Controller
             'whatsapp_opt_in' => 'nullable|boolean',
             ...WhatsAppSubscriber::rules(),
         ], [
+            'email.required' => 'Please enter your email address. We send your cake price and advance payment link there.',
+            'email.email' => 'Please enter a valid email address, like name@example.com.',
             'reference_image.max' => 'The reference image must be 2 MB or smaller.',
             'reference_image.uploaded' => 'The reference image could not be uploaded. Please choose a file of 2 MB or smaller.',
             'phone.regex' => 'Enter a Pakistani mobile number: +92 followed by 10 digits (+923001234567) or 11 digits starting with 03 (03001234567).',
@@ -106,9 +110,49 @@ class CustomCakeController extends Controller
             ->with('success', 'Your customization request has been received. Our team will contact you to discuss the design, price and advance payment.');
     }
 
-    public function track(string $token): View
+    // Pay the 30% advance online; the order is created only when Safepay confirms the payment.
+    public function payAdvance(Request $request, string $token, SafepayService $safepay): RedirectResponse
     {
         $customRequest = CustomCakeRequest::where('token', $token)->firstOrFail();
+
+        if (!$customRequest->awaitingAdvance()) {
+            return redirect()->route('custom-cake.track', $token)
+                ->with('error', 'This request is not waiting for an advance payment.');
+        }
+
+        $advance = $customRequest->advanceDue();
+
+        try {
+            // Safepay accepts only an order_id metadata key; the payment is matched by its tracker.
+            $tracker = $safepay->createTracker($advance, 0, [
+                'order_id' => 'CAKE-REQUEST-' . $customRequest->request_id,
+            ]);
+            $authToken = $safepay->createAuthToken();
+        } catch (\Throwable $exception) {
+            Log::error('Safepay advance checkout could not start.', [
+                'request_id' => $customRequest->request_id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return redirect()->route('custom-cake.track', $token)
+                ->with('error', 'Online payment is not available right now. Please try again in a moment.');
+        }
+
+        $customRequest->forceFill(['safepay_tracker' => $tracker])->save();
+        $request->session()->put('safepay_custom_request', $token);
+
+        return redirect()->away($safepay->checkoutUrl($tracker, $authToken, route('safepay.complete'), route('safepay.cancel')));
+    }
+
+    public function track(string $token, \App\Services\SafepayPaymentService $payments): View
+    {
+        $customRequest = CustomCakeRequest::where('token', $token)->firstOrFail();
+
+        // An advance paid online is picked up here too, in case Safepay's webhook could not reach the site.
+        if ($payments->syncCustomCake($customRequest)) {
+            $customRequest->refresh();
+            session()->now('success', 'Advance payment received. Your custom cake order is confirmed!');
+        }
 
         // Once confirmed, the request becomes a normal order and uses the same order tracking.
         $order = $customRequest->order_id ? Order::find($customRequest->order_id) : null;

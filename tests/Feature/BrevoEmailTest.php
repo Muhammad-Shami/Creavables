@@ -100,7 +100,7 @@ class BrevoEmailTest extends TestCase
     public function test_registration_sends_welcome_and_admin_emails(): void
     {
         $this->post(route('register.store'), [
-            'name' => 'Ali', 'email' => 'ali@example.com', 'password' => 'password123', 'password_confirmation' => 'password123',
+            'name' => 'Ali', 'email' => 'ali@example.com', 'phone' => '03001234567', 'password' => 'password123', 'password_confirmation' => 'password123',
         ])->assertRedirect(route('verification.notice'));
         $this->assertGuest();
 
@@ -161,7 +161,7 @@ class BrevoEmailTest extends TestCase
         $productId = $this->product(6);
 
         $this->post(route('cart.add', $productId), ['quantity' => 2]);
-        $this->post(route('checkout.place'), [
+        $this->withSession($this->verifiedPhoneSession())->post(route('checkout.place'), [
             'customer_name' => 'Guest Buyer', 'phone' => '0300 1234567', 'email' => 'guest@example.com',
             'address' => 'Street 5', 'payment_method' => 'Cash on Delivery',
         ])->assertRedirect(route('order-confirmation'));
@@ -321,7 +321,7 @@ class BrevoEmailTest extends TestCase
         config(['services.brevo.api_key' => null]);
 
         $this->post(route('register.store'), [
-            'name' => 'Ali', 'email' => 'ali@example.com', 'password' => 'password123', 'password_confirmation' => 'password123',
+            'name' => 'Ali', 'email' => 'ali@example.com', 'phone' => '03001234567', 'password' => 'password123', 'password_confirmation' => 'password123',
         ])->assertRedirect(route('verification.notice'));
 
         Http::assertNothingSent();

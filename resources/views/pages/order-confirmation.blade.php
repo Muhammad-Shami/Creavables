@@ -25,6 +25,8 @@
                     <div class="col-6 col-lg-3"><span>Order date</span><strong>{{ \Illuminate\Support\Carbon::parse($order->order_date)->format('d M Y, h:i A') }}</strong></div>
                 </div>
 
+                @include('components.advance-payment-summary')
+
                 <section class="summary-card mb-4">
                     <h3>Order tracking</h3>
                     @include('components.order-tracking')

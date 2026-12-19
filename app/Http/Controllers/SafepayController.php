@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CustomCakeRequest;
+use App\Services\SafepayPaymentService;
 use App\Services\EmailNotifications;
 use App\Services\SafepayService;
 use App\Services\WhatsAppService;
@@ -18,9 +20,26 @@ class SafepayController extends Controller
      * Safepay redirects the customer here.
      * Payment status is confirmed by the webhook, not this redirect.
      */
-    public function complete(Request $request): RedirectResponse
+    public function complete(Request $request, SafepayPaymentService $payments): RedirectResponse
     {
         $tracker = (string) $request->input('tracker');
+
+        // Advance for a quoted custom cake request: the customer goes back to their request page.
+        $customRequest = $tracker !== '' ? CustomCakeRequest::where('safepay_tracker', $tracker)->first() : null;
+        if ($customRequest) {
+            $request->session()->forget('safepay_custom_request');
+
+            // The webhook may not have arrived (it cannot reach a local site), so ask Safepay directly.
+            $payments->syncCustomCake($customRequest);
+            $customRequest->refresh();
+
+            return redirect()->route('custom-cake.track', $customRequest->token)->with(
+                $customRequest->order_id ? 'success' : 'info',
+                $customRequest->order_id
+                    ? 'Advance payment received. Your custom cake order is confirmed!'
+                    : 'Your payment is being confirmed. Refresh this page in a moment to see your confirmed order.'
+            );
+        }
 
         $order = $tracker !== ''
             ? DB::table('orders')->where('safepay_tracker', $tracker)->first()
@@ -30,7 +49,11 @@ class SafepayController extends Controller
             return $this->toResult('failed');
         }
 
-        if ($order->payment_status === 'Paid') {
+        if ($payments->syncOrder($order)) {
+            $order = DB::table('orders')->where('order_id', $order->order_id)->first();
+        }
+
+        if (in_array($order->payment_status, ['Paid', 'Advance Paid'], true)) {
             return $this->toResult('paid', $order->order_id);
         }
 
@@ -44,7 +67,8 @@ class SafepayController extends Controller
         Request $request,
         SafepayService $safepay,
         WhatsAppService $whatsApp,
-        EmailNotifications $emails
+        EmailNotifications $emails,
+        SafepayPaymentService $payments
     ): JsonResponse {
         $secret = (string) config('services.safepay.webhook_secret');
         $signature = (string) $request->header('X-SFPY-SIGNATURE');
@@ -92,6 +116,11 @@ class SafepayController extends Controller
             ->first();
 
         if (!$order) {
+            $customRequest = CustomCakeRequest::where('safepay_tracker', $tracker)->first();
+            if ($customRequest) {
+                return $this->customCakeAdvancePaid($customRequest, $event, $payload, $data, $payments);
+            }
+
             Log::warning('Safepay webhook order not found.', [
                 'event' => $event,
             ]);
@@ -100,7 +129,7 @@ class SafepayController extends Controller
         }
 
         // Ignore duplicate events after an order has already been paid.
-        if ($order->payment_status === 'Paid') {
+        if (in_array($order->payment_status, ['Paid', 'Advance Paid'], true)) {
             return response()->json(['message' => 'Already processed.']);
         }
 
@@ -112,37 +141,24 @@ class SafepayController extends Controller
             return response()->json(['message' => 'Event ignored.']);
         }
 
-        $updated = DB::table('orders')
-            ->where('order_id', $order->order_id)
-            ->where('payment_status', 'Unpaid')
-            ->where('status', 'Pending')
-            ->update([
-                'payment_status' => 'Paid',
-                'safepay_reference' => substr(
-                    (string) (data_get($data, 'reference') ?? data_get($data, 'payment.reference')),
-                    0,
-                    50
-                ) ?: null,
-                'paid_at' => now(),
+        // Custom cake orders are charged only the advance; everything else is charged in full.
+        $isAdvance = $order->advance_amount !== null;
+        $expected = $isAdvance ? (float) $order->advance_amount : (float) $order->total;
+
+        if (!SafepayService::amountMatches(SafepayService::paidAmount($payload), $expected)) {
+            Log::error('Safepay webhook amount does not match the order.', [
+                'order_id' => $order->order_id,
+                'expected' => $expected,
+                'reported' => SafepayService::paidAmount($payload),
             ]);
 
-        if (!$updated) {
-            return response()->json(['message' => 'Order was not updated.']);
+            return response()->json(['message' => 'Payment amount does not match the order.'], 422);
         }
 
-        $updatedOrder = DB::table('orders')
-            ->where('order_id', $order->order_id)
-            ->first();
+        $reference = substr((string) (data_get($data, 'reference') ?? data_get($data, 'payment.reference')), 0, 50) ?: null;
 
-        try {
-            $whatsApp->sendOrderConfirmation($updatedOrder);
-            $emails->orderPlaced((int) $order->order_id);
-            $emails->adminNewOrder((int) $order->order_id);
-        } catch (\Throwable $exception) {
-            Log::error('Safepay order notification failed.', [
-                'order_id' => $order->order_id,
-                'error' => $exception->getMessage(),
-            ]);
+        if (!$payments->markOrderPaid($order, $reference)) {
+            return response()->json(['message' => 'Order was not updated.']);
         }
 
         return response()->json(['message' => 'Payment processed successfully.']);
@@ -152,6 +168,12 @@ class SafepayController extends Controller
         Request $request,
         SafepayService $safepay
     ): RedirectResponse {
+        $customToken = $request->session()->pull('safepay_custom_request');
+        if ($customToken) {
+            return redirect()->route('custom-cake.track', $customToken)
+                ->with('error', 'Payment was cancelled. Your cake request is still saved, so you can pay the advance again.');
+        }
+
         $orderId = (int) $request->session()->pull('safepay_order_id');
 
         if ($orderId > 0) {
@@ -189,6 +211,41 @@ class SafepayController extends Controller
 
         return redirect()->route('checkout')
             ->with('error', 'We could not confirm your payment. If money was deducted, please contact us.');
+    }
+
+    private function customCakeAdvancePaid(
+        CustomCakeRequest $customRequest,
+        string $event,
+        array $payload,
+        array $data,
+        SafepayPaymentService $payments
+    ): JsonResponse {
+        if ($customRequest->order_id) {
+            return response()->json(['message' => 'Already processed.']);
+        }
+
+        if ($event !== 'payment.succeeded') {
+            return response()->json(['message' => $event === 'payment.failed' ? 'Failed payment attempt recorded.' : 'Event ignored.']);
+        }
+
+        $advance = $customRequest->advanceDue();
+        if ($advance === null || !SafepayService::amountMatches(SafepayService::paidAmount($payload), $advance)) {
+            Log::error('Safepay advance does not match the custom cake quote.', [
+                'request_id' => $customRequest->request_id,
+                'expected' => $advance,
+                'reported' => SafepayService::paidAmount($payload),
+            ]);
+
+            return response()->json(['message' => 'Payment amount does not match the quote.'], 422);
+        }
+
+        $reference = substr((string) (data_get($data, 'reference') ?? data_get($data, 'payment.reference')), 0, 50) ?: null;
+
+        if ($payments->confirmCustomCakeAdvance($customRequest, $reference) === null) {
+            return response()->json(['message' => 'Payment recorded, order needs manual review.'], 409);
+        }
+
+        return response()->json(['message' => 'Advance payment processed successfully.']);
     }
 
     private function toResult(

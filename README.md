@@ -79,6 +79,15 @@ Where emails are triggered:
 - Customers can reset their password from **Login > Forgot password?**.
 - Email verification is ready to send but not wired into login yet. The sign-in flow should build a signed verification link and call `app(\App\Services\EmailNotifications::class)->verifyEmail($user, $url)` (an optional code and expiry in minutes can be passed too).
 
+## Business rules (orders, payments, phone verification)
+
+- **Delivered orders are final.** The admin cannot change a Delivered order to any other status, from the form or by a direct request.
+- **30% advance for custom cakes.** Live Cake Designer cakes in the cart must be paid by Safepay: only 30% of the cake price is charged online, the rest (and any other items) is collected on delivery. Quoted custom cake requests show a "Pay advance" button on the customer's request page; the order is created only after Safepay confirms the payment. The webhook checks the paid amount against the amount calculated on the server. Unpaid custom cake orders cannot be confirmed. Normal orders are unchanged.
+- **Product validation.** New products need a whole-number stock of at least 1; existing products may go down to 0 but never below. Prices must be greater than 0 with at most 2 decimals.
+- **Phone verification (SMS code).** Customers register with a Pakistani mobile number and verify it with a 6-digit code before using their account or ordering. Guests verify their number on the checkout page. Codes expire after 5 minutes, allow 5 wrong tries, can be resent after 60 seconds (max 5 per hour per number), are stored hashed and work once. A verified number can belong to one account only. Changing the number needs a new code; the old verified number stays until then.
+
+Phone verification is switched off by default (`PHONE_VERIFICATION=false`) until an SMS provider is set up: customers then register and order without a code, and numbers are only format-checked. Set `PHONE_VERIFICATION=true` to turn it on. Set up SMS in `.env` with a Twilio account: `SMS_DRIVER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER` (or `TWILIO_MESSAGING_SERVICE_SID`). For local testing only, `SMS_DRIVER=log` writes the code to `storage/logs/laravel.log`; it is refused when `APP_ENV=production`. Run `php artisan migrate` once to add the new columns and the `phone_otps` table.
+
 ## Validation
 
 Run the automated feature suite with `vendor/bin/phpunit` (Windows: `php vendor/bin/phpunit`). Tests use an in-memory SQLite database and start with a fresh schema for each test, so the local database file and any MySQL database are not changed. Migration names use consistent `snake_case` tables so they work on case-sensitive MySQL hosts as well as XAMPP.

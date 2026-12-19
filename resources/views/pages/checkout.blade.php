@@ -21,6 +21,28 @@
         </div>
         @endif
 
+        @php
+            use App\Services\PhoneVerificationService as Phones;
+            $percent = \App\Models\Order::ADVANCE_PERCENT;
+        @endphp
+
+        {{-- Every order needs a verified mobile number. Guests verify it here with an SMS code. --}}
+        @if($phoneVerificationOn && !$customer)
+        <div class="form-panel mb-4" id="phone-verification">
+            <h2>1. Verify Your Mobile Number</h2>
+            @if($verifiedPhone)
+                <p class="mb-2"><i class="bi bi-patch-check-fill text-success"></i> <strong>{{ Phones::display($verifiedPhone) }}</strong> is verified for this order.</p>
+                <details>
+                    <summary class="small">Use a different number</summary>
+                    @include('components.phone-code-form', ['phone' => null, 'pending' => null])
+                </details>
+            @else
+                <p class="text-muted mb-3">We send a {{ Phones::CODE_LENGTH }}-digit code by SMS to confirm your number before you can place the order.</p>
+                @include('components.phone-code-form', ['phone' => null, 'pending' => $pendingPhone])
+            @endif
+        </div>
+        @endif
+
         <form
             action="{{ route('checkout.place') }}"
             method="POST"
@@ -47,17 +69,37 @@
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label">Phone Number</label>
+                            @if($phoneVerificationOn)
+                            <label class="form-label" for="checkoutPhone">Phone Number
+                                @if($verifiedPhone)<span class="badge bg-success ms-1">Verified</span>@endif
+                            </label>
                             <input
+                                id="checkoutPhone"
                                 type="tel"
                                 name="phone"
-                                class="form-control"
-                                value="{{ old('phone') }}"
+                                class="form-control @error('phone') is-invalid @enderror"
+                                value="{{ $verifiedPhone ? Phones::display($verifiedPhone) : '' }}"
+                                readonly
+                                required
+                                placeholder="Verify your number above first">
+                            @error('phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            @if($customer)
+                                <small class="text-muted">Your verified account number. <a href="{{ route('my-account') }}">Change it in My Account</a>.</small>
+                            @endif
+                            @else
+                            <label class="form-label" for="checkoutPhone">Phone Number</label>
+                            <input
+                                id="checkoutPhone"
+                                type="tel"
+                                name="phone"
+                                class="form-control @error('phone') is-invalid @enderror"
+                                value="{{ old('phone', $customer ? Phones::display($customer->phone) : '') }}"
                                 required
                                 maxlength="30"
-                                placeholder="+92 3XX XXXXXXX"
+                                placeholder="03XX XXXXXXX"
                                 pattern="(\+92|0)[ \-]?3[0-9]{2}[ \-]?[0-9]{7}" title="Enter a Pakistani mobile number: +92 followed by 10 digits (+923001234567) or 11 digits starting with 03 (03001234567).">
-                            <div class="invalid-feedback">Enter a Pakistani mobile number: +92 followed by 10 digits (+923001234567) or 11 digits starting with 03 (03001234567).</div>
+                            @error('phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            @endif
                         </div>
 
                         <div class="col-md-6">
@@ -124,7 +166,7 @@
 
                     @foreach($products as $product)
 
-                    <div class="summary-line checkout-order-line" data-checkout-row data-unit-price="{{ $product->price }}">
+                    <div class="summary-line checkout-order-line" data-checkout-row data-unit-price="{{ $product->price }}" @if($product->design_key) data-custom-cake @endif>
                         <span>{{ $product->name }} @if($product->option_name)<small class="text-muted">{{ $product->option_name }}</small>@endif @if($product->custom_details)<small class="d-block text-muted">{{ $product->custom_details }}</small>@endif</span>
                         <div class="checkout-quantity-control">
                             <label class="visually-hidden" for="checkout-quantity-{{ $loop->index }}">Quantity for {{ $product->name }}</label>
@@ -156,35 +198,65 @@
 
                     <hr>
 
-                    <h3 class="mt-4">Payment Method</h3>
+                    @if($customCakeTotal > 0)
+                        <div class="advance-summary rounded p-3 mt-3" style="background:#fff6ef" data-advance-percent="{{ $percent }}">
+                            <h3 class="h6 mb-2"><i class="bi bi-cake2"></i> Custom cake payment</h3>
+                            <div class="summary-line small"><span>Custom cake total</span><strong data-cake-total>Rs. {{ number_format($customCakeTotal, 2) }}</strong></div>
+                            <div class="summary-line small"><span>{{ $percent }}% advance (pay now online)</span><strong data-cake-advance>Rs. {{ number_format($advance, 2) }}</strong></div>
+                            <div class="summary-line small"><span>Remaining {{ 100 - $percent }}% of the cake (pay later)</span><strong data-cake-remaining>Rs. {{ number_format($customCakeTotal - $advance, 2) }}</strong></div>
+                            @if($total - $customCakeTotal > 0)
+                                <div class="summary-line small"><span>Other items (pay later)</span><strong data-other-total>Rs. {{ number_format($total - $customCakeTotal, 2) }}</strong></div>
+                            @endif
+                            <hr class="my-2">
+                            <div class="summary-line"><strong>Pay now</strong><strong data-pay-now>Rs. {{ number_format($advance, 2) }}</strong></div>
+                            <div class="summary-line small text-muted"><span>Pay on delivery</span><span data-pay-later>Rs. {{ number_format($total - $advance, 2) }}</span></div>
+                            <small class="text-muted d-block mt-2">Custom cakes are made to order, so your order is confirmed only after the {{ $percent }}% advance is paid successfully.</small>
+                        </div>
+                    @endif
 
+                    <h3 class="mt-4">Payment Method</h3>
+                    @error('payment_method')<div class="alert alert-danger py-2 small">{{ $message }}</div>@enderror
+
+                    @if($customCakeTotal <= 0)
                     <label class="payment-option">
                         <input
                             type="radio"
                             name="payment_method"
                             value="Cash on Delivery"
-                            checked>
+                            @checked(old('payment_method', 'Cash on Delivery') === 'Cash on Delivery')>
 
                         <span>
                             <strong>Cash on Delivery</strong>
                             <small>Pay when your order arrives.</small>
                         </span>
                     </label>
+                    @endif
                     <label class="payment-option">
                         <input
                             type="radio"
                             name="payment_method"
-                            value="Safepay">
+                            value="Safepay"
+                            @checked($customCakeTotal > 0 || old('payment_method') === 'Safepay')>
 
                         <span>
                             <strong>Pay Online (Safepay)</strong>
-                            <small>Pay by card or wallet. Test mode only.</small>
+                            <small>
+                                @if($customCakeTotal > 0)
+                                    Pay the {{ $percent }}% advance by card or wallet now. The rest is paid on delivery.
+                                @else
+                                    Pay by card or wallet.
+                                @endif
+                            </small>
                         </span>
                     </label>
+                    @unless($verifiedPhone || !$phoneVerificationOn)
+                        <div class="alert alert-warning py-2 small mt-3 mb-0">Verify your mobile number above before placing the order.</div>
+                    @endunless
                     <button
                         class="btn btn-primary-custom w-100 mt-4"
-                        type="submit">
-                        Place Order
+                        type="submit"
+                        @disabled($phoneVerificationOn && !$verifiedPhone)>
+                        {{ $customCakeTotal > 0 ? 'Pay Advance & Place Order' : 'Place Order' }}
                     </button>
 
                 </div>

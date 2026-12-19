@@ -270,6 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function refreshCheckoutTotals() {
         let total = 0;
+        let cakeTotal = 0;
 
         document.querySelectorAll('[data-checkout-row]').forEach(row => {
             const quantity = Number(row.querySelector('[data-checkout-quantity]')?.value);
@@ -281,12 +282,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const subtotal = quantity * unitPrice;
             total += subtotal;
+            if (row.hasAttribute('data-custom-cake')) cakeTotal += subtotal;
             const subtotalElement = row.querySelector('[data-checkout-subtotal]');
             if (subtotalElement) subtotalElement.textContent = formatRupees(subtotal);
         });
 
         const totalElement = document.querySelector('[data-checkout-total]');
         if (totalElement) totalElement.textContent = formatRupees(total);
+
+        // Custom cake advance (the server recalculates it when the order is placed).
+        const advanceBox = document.querySelector('[data-advance-percent]');
+        if (advanceBox) {
+            const advance = Math.round(cakeTotal * Number(advanceBox.dataset.advancePercent)) / 100;
+            const set = (selector, value) => {
+                const element = advanceBox.querySelector(selector);
+                if (element) element.textContent = formatRupees(value);
+            };
+            set('[data-cake-total]', cakeTotal);
+            set('[data-cake-advance]', advance);
+            set('[data-cake-remaining]', cakeTotal - advance);
+            set('[data-other-total]', total - cakeTotal);
+            set('[data-pay-now]', advance);
+            set('[data-pay-later]', total - advance);
+        }
     }
 
     document.querySelectorAll('[data-checkout-quantity]').forEach(input => {

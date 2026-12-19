@@ -13,4 +13,10 @@ abstract class TestCase extends BaseTestCase
 
         Artisan::call('migrate:fresh');
     }
+
+    // Session state of a visitor who verified this phone number with an SMS code.
+    protected function verifiedPhoneSession(string $phone = '03001234567'): array
+    {
+        return ['verified_phones' => [\App\Services\PhoneVerificationService::normalize($phone) => now()->addHour()->timestamp]];
+    }
 }

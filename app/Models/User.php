@@ -28,6 +28,7 @@ class User extends Authenticatable
     protected $casts = [
         'created_at' => 'datetime',
         'email_verified_at' => 'datetime',
+        'phone_verified_at' => 'datetime',
         'password' => 'hashed',
     ];
 
@@ -39,6 +40,16 @@ class User extends Authenticatable
     public function isCustomer(): bool
     {
         return $this->role === 'customer';
+    }
+
+    // Customers must prove their phone number before using their account or ordering.
+    public function needsPhoneVerification(): bool
+    {
+        // The column is missing until the database update has been run.
+        return \App\Services\PhoneVerificationService::enabled()
+            && $this->isCustomer()
+            && array_key_exists('phone_verified_at', $this->getAttributes())
+            && $this->phone_verified_at === null;
     }
 
     public function orders(): HasMany

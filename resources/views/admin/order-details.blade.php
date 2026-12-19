@@ -54,52 +54,54 @@
     </div>
 </div>
 
-{{-- Payment Details for Customized Cake Orders --}}
-@if ($order->custom_cake_request_id)
+{{-- Advance + balance for custom cake orders --}}
+@php
+    $advanceStatus = \App\Models\Order::advanceStatus($order);
+@endphp
+@if ($advanceStatus !== null)
+    @php
+        $advance = (float) $order->advance_amount;
+        $balance = \App\Models\Order::balanceDue($order);
+        $balanceTotal = max(0, (float) ($order->balance_amount ?? ((float) $order->total - $advance)));
+    @endphp
     <div class="admin-panel mb-4">
-        <h5 class="mb-3">Payment Details</h5>
-
-        @php
-            $advance = (float) ($order->advance_amount ?? 0);
-            $balance = max(0, (float) $order->total - $advance);
-            $isPaid = (bool) $order->balance_received;
-        @endphp
-
-        @if (session('success'))
-            <div class="alert alert-success">
-                {{ session('success') }}
-            </div>
-        @endif
+        <h5 class="mb-3">Payment ({{ \App\Models\Order::ADVANCE_PERCENT }}% advance + balance)</h5>
 
         <div class="row g-3">
-            <div class="col-md-4">
-                <strong>Total Amount:</strong>
-                <p>Rs. {{ number_format($order->total, 2) }}</p>
+            <div class="col-md-3">
+                <strong>Order Total:</strong>
+                <p class="mb-0">Rs. {{ number_format($order->total, 2) }}</p>
             </div>
 
-            <div class="col-md-4">
-                <strong>Advance Received:</strong>
-                <p>Rs. {{ number_format($advance, 2) }}</p>
-            </div>
-
-            <div class="col-md-4">
-                <strong>Balance Due:</strong>
-                <p>
-                    Rs. {{ number_format($isPaid ? 0 : $balance, 2) }}
+            <div class="col-md-3">
+                <strong>Advance ({{ \App\Models\Order::ADVANCE_PERCENT }}%):</strong>
+                <p class="mb-0">Rs. {{ number_format($advance, 2) }}
+                    <span class="badge {{ $advanceStatus === 'Paid' ? 'bg-success' : ($advanceStatus === 'Failed' ? 'bg-danger' : 'bg-warning text-dark') }}">{{ $advanceStatus }}</span>
                 </p>
-            </div>
-
-            <div class="col-12">
-                <strong>Payment Status:</strong>
-
-                @if ($isPaid)
-                    <span class="status-pill">Completed</span>
-                @else
-                    <span class="status-pill">Pending</span>
+                @if ($order->advance_paid_at)
+                    <small class="text-muted">{{ \Carbon\Carbon::parse($order->advance_paid_at)->format('d M Y, h:i A') }}</small>
                 @endif
             </div>
 
-            @if (!$isPaid && $balance > 0)
+            <div class="col-md-3">
+                <strong>Remaining Balance:</strong>
+                <p class="mb-0">Rs. {{ number_format($balanceTotal, 2) }}
+                    <span class="badge {{ $order->balance_paid_at ? 'bg-success' : 'bg-warning text-dark' }}">{{ $order->balance_paid_at ? 'Paid' : 'Due' }}</span>
+                </p>
+            </div>
+
+            <div class="col-md-3">
+                <strong>Still to Collect:</strong>
+                <p class="mb-0">Rs. {{ number_format($balance, 2) }}</p>
+            </div>
+
+            @if ($advanceStatus === 'Awaiting Payment')
+                <div class="col-12">
+                    <div class="alert alert-warning mb-0 small">
+                        The customer has not paid the advance yet. This order cannot be confirmed until the advance is paid.
+                    </div>
+                </div>
+            @elseif ($advanceStatus === 'Paid' && $balance > 0 && $order->status !== 'Cancelled')
                 <div class="col-12">
                     <form
                         action="{{ route('admin.mark-balance-paid', $order->order_id) }}"
@@ -123,8 +125,10 @@
 @endif
 
 {{-- Payment status for regular orders --}}
-@if (!$order->custom_cake_request_id)
-    @php($paymentStatus = $order->payment_status ?? 'Unpaid')
+@if ($advanceStatus === null)
+    @php
+        $paymentStatus = $order->payment_status ?? 'Unpaid';
+    @endphp
     <div class="admin-panel mb-4">
         <h5 class="mb-3">Payment</h5>
 
@@ -171,6 +175,12 @@
         </div>
     @endif
 
+    @if ($order->status === 'Delivered')
+        <div class="alert alert-success mb-0" role="status">
+            <i class="bi bi-check-circle-fill me-1"></i>
+            <strong>Delivered.</strong> This order has been delivered, so its status is final and can no longer be changed.
+        </div>
+    @else
     <form action="{{ route('admin.update-order-status', $order->order_id) }}"
           method="POST">
         @csrf
@@ -180,11 +190,18 @@
             <div class="col-md-6">
                 <label class="form-label">Order Status</label>
 
+                @php
+                    $awaitingAdvance = $advanceStatus === 'Awaiting Payment';
+                @endphp
                 <select name="status" class="form-select" required>
                     @foreach(\App\Models\Order::STATUSES as $status)
-                        <option value="{{ $status }}" @selected($order->status === $status)>{{ $status }}</option>
+                        <option value="{{ $status }}" @selected($order->status === $status)
+                            @disabled($awaitingAdvance && !in_array($status, [$order->status, 'Cancelled'], true))>{{ $status }}</option>
                     @endforeach
                 </select>
+                @if ($awaitingAdvance)
+                    <small class="text-muted">Other statuses unlock after the {{ \App\Models\Order::ADVANCE_PERCENT }}% advance is paid.</small>
+                @endif
             </div>
 
             <div class="col-md-6">
@@ -194,6 +211,8 @@
             </div>
         </div>
     </form>
+
+    @endif
 
     <p class="small text-muted mt-3 mb-1">
         <i class="bi bi-envelope"></i>

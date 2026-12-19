@@ -76,18 +76,23 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label" for="regPhone">Phone Number</label>
+                <label class="form-label" for="regPhone">Mobile Number</label>
 
                 <input
                     id="regPhone"
                     type="tel"
                     name="phone"
                     value="{{ old('phone') }}"
-                    class="form-control"
+                    class="form-control @error('phone') is-invalid @enderror"
                     maxlength="30"
-                    placeholder="+92 3XX XXXXXXX"
+                    placeholder="03XX XXXXXXX"
                     autocomplete="tel"
+                    inputmode="tel"
+                    required
+                    pattern="\s*(\+92|0092|92|0)[\s\-]?3[0-9]{2}[\s\-]?[0-9]{7}\s*"
                 >
+                <div class="invalid-feedback text-start">@error('phone'){{ $message }}@else Enter a Pakistani mobile number, like 03001234567 or +923001234567. @enderror</div>
+                @if(\App\Services\PhoneVerificationService::enabled())<small class="text-muted d-block text-start">We will send a code by SMS to verify this number.</small>@endif
             </div>
 
             <div class="mb-3">

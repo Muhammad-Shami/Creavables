@@ -25,7 +25,7 @@ class EmailVerificationTest extends TestCase
     public function test_full_flow_register_block_resend_verify_and_login(): void
     {
         $this->post(route('register.store'), [
-            'name' => 'Sara', 'email' => 'sara@example.com', 'password' => 'password123', 'password_confirmation' => 'password123',
+            'name' => 'Sara', 'email' => 'sara@example.com', 'phone' => '03001234567', 'password' => 'password123', 'password_confirmation' => 'password123',
         ])->assertRedirect(route('verification.notice'));
         $this->assertGuest();
         $user = User::where('email', 'sara@example.com')->first();

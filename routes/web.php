@@ -30,6 +30,9 @@ Route::get('/shop', [PageController::class, 'shop'])->name('shop');
 Route::get('/customize-cake', [CustomCakeController::class, 'create'])->name('custom-cake.create');
 Route::post('/customize-cake', [CustomCakeController::class, 'store'])->name('custom-cake.store');
 Route::get('/customize-cake/request/{token}', [CustomCakeController::class, 'track'])->name('custom-cake.track');
+Route::post('/customize-cake/request/{token}/pay-advance', [CustomCakeController::class, 'payAdvance'])
+    ->middleware('throttle:6,1')
+    ->name('custom-cake.pay-advance');
 
 // The live designer is part of the Customize Cake page; this adds a designed cake to the cart.
 Route::redirect('/cake-designer', '/customize-cake');
@@ -121,9 +124,25 @@ Route::get('/order-confirmation', [PageController::class, 'confirmation'])
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('auth.customer')->group(function () {
-    Route::post('/logout', [CustomerAuthController::class, 'logout'])
-        ->name('logout');
+// Phone number verification (SMS code).
+Route::middleware('auth.customer')->controller(\App\Http\Controllers\Auth\PhoneVerificationController::class)->group(function () {
+    Route::get('/verify-phone', 'notice')->name('phone.verify.notice');
+    Route::post('/verify-phone/send', 'send')->middleware('throttle:6,1')->name('phone.verify.send');
+    Route::post('/verify-phone/confirm', 'confirm')->middleware('throttle:15,1')->name('phone.verify.confirm');
+    Route::post('/verify-phone/cancel-change', 'cancelChange')->name('phone.verify.cancel-change');
+});
+
+// Guests verify the number they order with, for this browser session.
+Route::controller(\App\Http\Controllers\Auth\PhoneVerificationController::class)->group(function () {
+    Route::post('/phone-code/send', 'sendForVisitor')->middleware('throttle:6,1')->name('phone.visitor.send');
+    Route::post('/phone-code/verify', 'verifyForVisitor')->middleware('throttle:15,1')->name('phone.visitor.verify');
+});
+
+Route::post('/logout', [CustomerAuthController::class, 'logout'])
+    ->middleware('auth.customer')
+    ->name('logout');
+
+Route::middleware(['auth.customer', 'phone.verified'])->group(function () {
 
     Route::get('/my-account', [PageController::class, 'account'])
         ->name('my-account');
